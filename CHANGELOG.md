@@ -20,7 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 
 - Settings icons reveal labels on hover or keyboard focus. Opening settings keeps the bot
   list in place. A brief hover delay prevents flashing labels as you move between icons. The
-  icons stay put during the reveal, with no animation under reduced motion. Press Escape, click
+  icons sit close together at rest. Reduced motion disables the animation. Press Escape, click
   outside or click the open icon to dismiss the sheet.
 - Use stacked sliders for speed and volume and three buttons for pauses. Volume now adjusts
   active and queued audio on a perceptual curve. Speed changes apply from the next synthesis.

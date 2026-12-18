@@ -187,48 +187,38 @@
         border-bottom: 1px solid var(--line);
         overflow-x: auto;
       }
-      /* Keep each label's space in the row. Only the visible part of a
-         button is clickable, so revealing one never moves another target. */
       nav button {
-        --pad: 9px;
-        --duration: 220ms;
-        --delay: 0ms;
-        flex: none;
-        gap: 6px;
-        padding: 7px var(--pad);
         border: 0;
         background: none;
         color: var(--muted);
+        gap: 0;
+        padding: 7px 9px;
         outline-offset: -2px;
-        clip-path: inset(0 calc(100% - 16px - 2 * var(--pad)) 0 0 round var(--radius));
-        transition: clip-path var(--duration) ease-out var(--delay);
       }
       nav button svg {
         width: 16px;
         height: 16px;
       }
       nav span {
+        /* Animate to the label's actual width so shorter labels use
+           the whole transition and leave no space when collapsed. */
+        interpolate-size: allow-keywords;
+        width: 0;
         opacity: 0;
-        transition: opacity var(--duration) ease-out var(--delay);
-      }
-      nav:not(:has([aria-expanded='true'])) button:is(:hover, :focus-visible),
-      nav button[aria-expanded='true'] {
-        --duration: 180ms;
-        clip-path: inset(0 0 0 0 round var(--radius));
-      }
-      nav:not(:has([aria-expanded='true'])) button:hover:not(:focus-visible) {
-        --delay: 100ms;
+        overflow: hidden;
+        transition-property: width, padding-left, opacity;
+        transition-duration: 220ms;
+        transition-timing-function: ease-out;
       }
       nav:not(:has([aria-expanded='true'])) button:is(:hover, :focus-visible) span,
       nav button[aria-expanded='true'] span {
+        width: max-content;
+        padding-left: 6px;
         opacity: 1;
+        transition-duration: 180ms;
       }
-      @container (max-width: 316px) {
-        nav button {
-          --pad: 4px;
-          font-size: 11px;
-          gap: 3px;
-        }
+      nav:not(:has([aria-expanded='true'])) button:hover:not(:focus-visible) span {
+        transition-delay: 100ms;
       }
       nav button:hover:enabled,
       nav button[aria-expanded='true'] {
@@ -435,9 +425,8 @@
           animation: none;
           offset-distance: 16%;
         }
-        nav button,
         nav span {
-          transition: none;
+          transition: none !important;
         }
       }
       .play,

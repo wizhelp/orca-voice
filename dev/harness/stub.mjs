@@ -68,7 +68,7 @@ setTimeout(() => {
     }
   }
   if (scene.open) {
-    for (const node of document.querySelectorAll('nav button, nav span')) node.style.transition = 'none'
+    for (const label of document.querySelectorAll('nav span')) label.style.transition = 'none'
     document.getElementById(scene.open)?.click()
   }
   setTimeout(() => {
