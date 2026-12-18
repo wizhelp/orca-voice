@@ -31,9 +31,8 @@ discussions, and when an individual is officially representing the project in pu
 
 ## Enforcement
 
-Report unacceptable behaviour privately to the maintainers through the repository's
-[private reporting form](https://github.com/wizhelp/orca-voice/security/advisories/new), stating
-that it is a conduct report. All reports are reviewed promptly and kept confidential.
+Report unacceptable behaviour privately to the maintainers by email at business@wizhelp.net,
+with "Code of Conduct" in the subject. All reports are reviewed promptly and kept confidential.
 Maintainers may remove, edit or reject comments, commits, code, issues and other contributions
 that do not follow this Code of Conduct, and may temporarily or permanently ban a contributor for
 behaviour they deem inappropriate.

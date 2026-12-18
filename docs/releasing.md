@@ -6,7 +6,7 @@ it automatically.
 
 ## Checklist
 
-1. **Version.** Set `version` in `orca-plugin.json` and `package.json`. Use
+1. **Version.** Set `version` in `orca-plugin.json`, `package.json` and `package-lock.json`. Use
    [semantic versioning](https://semver.org): a patch for fixes and documentation, a minor version
    for new features, a major version for changes that break existing setups.
 2. **Changelog.** Move **Unreleased** in [CHANGELOG.md](../CHANGELOG.md) to the new version with
@@ -31,7 +31,7 @@ it automatically.
 
 7. **Check the listing.** Within about an hour the plugin directory picks up the tag. Its status,
    and anything to fix, is at
-   [onorca.dev/plugins/wizhelp/orca-voice](https://www.onorca.dev/plugins/wizhelp/orca-voice).
+   [orca.dev/plugins/wizhelp/orca-voice](https://orca.dev/plugins/wizhelp/orca-voice).
 
 A version, once listed, can never change: the directory records each version's commit and content
 hash, and refuses a tag that moves. Fix a mistake with a new patch version.
@@ -58,3 +58,6 @@ catalog would use for the current commit.
   `macos`, `offline`, `ai-agents`.
 - **Social preview:** upload [listing/social-preview.png](listing/social-preview.png) under
   Settings → General → Social preview. GitHub has no API for it.
+- **Private vulnerability reporting:** turn it on under Settings → Security once the repository
+  is public (`gh api -X PUT repos/wizhelp/orca-voice/private-vulnerability-reporting`);
+  [SECURITY.md](../SECURITY.md) links to it.

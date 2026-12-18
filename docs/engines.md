@@ -60,7 +60,8 @@ and Daniela), are left out. The model card of each voice is linked in
 ## macOS voices
 
 The macOS engine speaks with the English and Spanish voices installed on your Mac, the ones
-listed by `say -v '?'`. **Automatic** picks the system default for each language.
+listed by `say -v '?'`. **Automatic** uses Samantha for English and Mónica for Spanish when they
+are installed, otherwise the first installed voice for that language.
 
 For better quality, download an Enhanced or Premium voice: **System Settings → Accessibility →
 Spoken Content → System voice → Manage Voices**. Then close and reopen the Voice panel. Siri

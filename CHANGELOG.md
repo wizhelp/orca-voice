@@ -20,6 +20,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 - Rewrite the README for new users, and add guides to the engines and voices
   ([docs/engines.md](docs/engines.md)), privacy ([docs/privacy.md](docs/privacy.md)) and releasing
   ([docs/releasing.md](docs/releasing.md)).
+- Security reports can also be emailed to business@wizhelp.net, and conduct reports go there
+  instead of the vulnerability form.
 
 ### Added
 

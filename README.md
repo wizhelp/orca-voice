@@ -44,9 +44,10 @@ You need a Mac with **Orca 1.4.274 or newer**. For the Kokoro and Piper voices y
    orca plugin install wizhelp/orca-voice
    ```
 
-   Or find **Voice** in Orca under **Settings → Plugins** once it is listed there. Either way, Orca
-   lists what the plugin may do and asks you to approve it; see
-   [Access it asks for](#access-it-asks-for).
+   The command stops before installing anything and lists what Voice may do (see
+   [Access it asks for](#access-it-asks-for)), followed by the same command with
+   `--approve <fingerprint>`. Run that command to install. Or find **Voice** in Orca under
+   **Settings → Plugins** once it is listed there, and approve it in the same way.
 
 2. **Open the panel.** Click the speaker icon in Orca's right sidebar.
 
@@ -143,7 +144,7 @@ alert that has waited more than 90 seconds is dropped.
 
 | Control | What it does |
 | --- | --- |
-| **Mute all** | Stops speech, clears the queue and pauses checking until you unmute. Also the **Voice** item in the status bar and the command **Voice: Mute or unmute**. |
+| **Mute all** | Stops speech, clears the queue and pauses checking until you unmute. Also the **Voice** item in the status bar (shown once a bot is switched on) and the command **Voice: Mute or unmute**. |
 | **Skip** | Stops the reply being read now. Also the command **Voice: Skip the current announcement**. |
 | Bot switches | Which bots you hear. All off to start. |
 | **English** / **Spanish** | The voice for each language, with a play button to preview it. |

@@ -4,7 +4,7 @@
   "id": "voice",
   "name": "Voice: Read Bot Replies Aloud",
   "version": "0.4.1",
-  "description": "Read aloud the replies of the Orca bots you choose, with natural text to speech (TTS) that runs offline on your Mac, and hear a short spoken alert when a bot needs you. Local voices from Kokoro, Piper or macOS; ElevenLabs streaming is optional, with your own key. Speaks English and Spanish.",
+  "description": "Read aloud the replies of the Orca bots you choose, with natural text to speech (TTS) that runs offline on your Mac, and hear a short spoken alert when a bot needs you. Speaks English and Spanish with local Kokoro, Piper or macOS voices, or optional ElevenLabs streaming with your own key.",
   "author": {
     "name": "wizhelp",
     "url": "https://github.com/wizhelp"
