@@ -1,0 +1,18 @@
+# Dependencies and generated typings
+node_modules/
+.orca/
+
+# Downloaded engine, voices and audio: never commit
+*.onnx
+*.onnx.json
+*.wav
+*.mp3
+*.aiff
+*.tar.bz2
+*.tgz
+
+# Local files
+.env
+.env.*
+*.log
+.DS_Store

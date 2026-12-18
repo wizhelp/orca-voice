@@ -1,0 +1,44 @@
+{
+  "manifestVersion": 2,
+  "id": "voice",
+  "name": "Voice",
+  "version": "0.1.0",
+  "description": "Hear the Orca bots you choose read their replies aloud, and get a short spoken alert when one needs you. Local Piper voices in English and Spanish, on macOS; nothing leaves your Mac.",
+  "author": {
+    "name": "wizhelp",
+    "url": "https://github.com/wizhelp"
+  },
+  "repository": "https://github.com/wizhelp/orca-voice",
+  "homepage": "https://github.com/wizhelp/orca-voice",
+  "license": "MIT",
+  "icon": "docs/icon.png",
+  "engines": { "orca": ">=1.4.274" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "voice",
+        "title": "Voice",
+        "icon": { "path": "M3 9h4l5-4v14l-5-4H3z M16 9a5 5 0 0 1 0 6 M19 5a10 10 0 0 1 0 14" },
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "voice",
+        "icon": "bell",
+        "text": "Voice",
+        "tooltip": "Voice: mute or unmute",
+        "command": "voice.mute"
+      }
+    ],
+    "commands": [
+      { "id": "voice.skip", "title": "Voice: Skip the current announcement" },
+      { "id": "voice.mute", "title": "Voice: Mute or unmute" }
+    ]
+  },
+  "capabilities": [{ "kind": "storage:own" }]
+}

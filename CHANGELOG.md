@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases are tagged
+`vX.Y.Z` on `main`; the version in `orca-plugin.json` matches the tag.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-18
+
+### Added
+
+- Spoken replies for the Orca bots you switch on, covering each bot's Home and open chats. Every
+  bot is off by default.
+- Short spoken alerts when a bot asks you something, is waiting or blocked, or has a new item that
+  needs you.
+- Local text-to-speech with Piper voices run by sherpa-onnx in a separate Node process: four
+  English and three Spanish voices, downloaded on first use from pinned sources and checked
+  against SHA-256 or SHA-512 hashes.
+- English and Spanish detection per sentence, each with its own voice.
+- Reading that skips code blocks, inline code, shell commands, paths, links, hashes and text that
+  looks like a credential.
+- Presence check on macOS: speech only while the Mac is unlocked, the user is at the console and
+  not idle longer than the chosen limit.
+- Sidebar panel with mute, skip, bot switches, full replies or alerts only, voice choice, volume,
+  speed and idle limit; palette commands to skip and mute; a status bar item to mute.
+
+[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/wizhelp/orca-voice/releases/tag/v0.1.0
