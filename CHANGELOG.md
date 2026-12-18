@@ -8,6 +8,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-18
+
+### Changed
+
+- Rename the plugin to "Voice for Orca" in the plugin browser and match its description to
+  the GitHub repository. The plugin ID, panel and status bar stay the same.
+
 ## [0.5.0] - 2026-12-18
 
 ### Added
@@ -39,7 +46,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 
 - Stream each reply through one macOS audio player, keep the chosen local voices warm, and speed
   up Kokoro on Apple silicon with its 8-bit model (a 177 MB download).
-- Name the plugin "Voice: Read Bot Replies Aloud" and describe it so people searching Orca's
+- Expand the plugin name and description so people searching Orca's
   plugin browser for voice, text to speech, TTS, read aloud, Kokoro, Piper or ElevenLabs find it.
   The panel, status bar item and commands keep the name Voice.
 - Add a cover image and three captioned screenshots, with alt text, to the plugin listing, made
@@ -128,7 +135,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 - Sidebar panel with mute, skip, bot switches, full replies or alerts only, voice choice, volume,
   speed and idle limit; palette commands to skip and mute; a status bar item to mute.
 
-[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/wizhelp/orca-voice/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/wizhelp/orca-voice/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/wizhelp/orca-voice/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/wizhelp/orca-voice/compare/v0.3.0...v0.4.0

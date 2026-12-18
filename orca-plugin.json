@@ -2,9 +2,9 @@
   "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
   "manifestVersion": 2,
   "id": "voice",
-  "name": "Voice: Read Bot Replies Aloud",
-  "version": "0.5.0",
-  "description": "Read aloud the replies of the Orca bots you choose, with natural text to speech (TTS) that runs offline on your Mac, and hear a short spoken alert when a bot needs you. Speaks English and Spanish with local Kokoro, Piper or macOS voices, or optional ElevenLabs streaming with your own key.",
+  "name": "Voice for Orca",
+  "version": "0.5.1",
+  "description": "Hear your Orca bots read their replies aloud. Offline text-to-speech (TTS) on macOS with Kokoro, Piper or system voices; ElevenLabs optional.",
   "author": {
     "name": "wizhelp",
     "url": "https://github.com/wizhelp"
