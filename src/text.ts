@@ -36,12 +36,19 @@ const command =
 
 export function cleanup(raw: string, pauses: number[] = []): string[] {
   const clean: string[] = []
+  let soft = false
   let redactNext = false
   let privateKey = false
   let fence = ''
   for (let line of raw.normalize('NFKC').split(/\r?\n/)) {
+    const hardBreak = /  $/.test(line)
     line = line.trim()
-    const pause = /^#{1,6}\s/.test(line) ? 620 : /^(?:[-*+•]|\d+[.)])\s/.test(line) ? 350 : 480
+    if (!line && !fence && clean.length) pauses[clean.length - 1] = 400
+    const join = soft
+    soft = false
+    const heading = /^#{1,6}\s/.test(line)
+    const item = /^(?:[-*+•]|\d+[.)])\s/.test(line)
+    const structured = item || line.includes('|')
     const block = /^(\x60{3,}|~{3,})/.exec(line)?.[1]
     if (block) {
       if (!fence) fence = block
@@ -98,9 +105,22 @@ export function cleanup(raw: string, pauses: number[] = []): string[] {
       .replace(/\s+([.,!?])/g, '$1')
       .replace(/^[, ]+|[, ]+$/g, '')
     if (/(?:\p{L}|\d%)/u.test(line) && !/^(?:(?:and|or|y|o)\b[ .,]*)+$/i.test(line)) {
-      if (pause === 350 && !/[.!?]$/.test(line)) line += '.'
-      clean.push(line)
-      pauses.push(pause)
+      if (item && !/[.!?]$/.test(line)) line += '.'
+      // Merge soft wraps only after filtering each source line independently.
+      const last = clean.length - 1
+      if (join && !heading && !structured) clean[last] += ' ' + line
+      else {
+        if (last >= 0 && (heading || structured))
+          pauses[last] = Math.max(pauses[last], heading ? 400 : 250)
+        clean.push(line)
+        pauses.push(0)
+      }
+      soft = !heading && !structured && !hardBreak && !/[.!?:]$/.test(line)
+      pauses[clean.length - 1] = heading
+        ? 400
+        : structured || hardBreak || line.endsWith(':')
+          ? 250
+          : 150
     }
   }
   return clean
@@ -125,7 +145,7 @@ export function* sentences(
         yield {
           text: normalizeSpeech(text, fallback),
           language: fallback,
-          pause: rest ? (/[.!?]$/.test(text) ? 170 : 40) : (pauses[index] ?? 400)
+          pause: rest ? (/[.!?]$/.test(text) ? 150 : 40) : (pauses[index] ?? 400)
         }
     }
   }
@@ -162,5 +182,5 @@ export function announcement(name: string, state: string, body: string, filtered
           : state === 'item'
             ? who + ' has an item that needs you.'
             : who + ' replied.'
-  return sentences([intro, ...rows], lang, [300, ...pauses])
+  return sentences([intro, ...rows], lang, [150, ...pauses])
 }

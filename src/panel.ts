@@ -162,6 +162,7 @@ function draw(next: State) {
     input.value = String(o[key])
     if (input.type === 'range') input.nextElementSibling!.textContent = input.value + '%'
   }
+  select('pauses').value = o.pauses
   drawEngine(muted)
   toggle(button('read'), o.readReplies)
   toggle(button('mail'), o.mail)
@@ -174,6 +175,7 @@ button('read').onclick = () => change({ readReplies: !state.options.readReplies 
 button('mail').onclick = () => change({ mail: !state.options.mail })
 const select = (id: string) => el<HTMLSelectElement>(id)
 const engine = select('engine')
+select('pauses').onchange = () => change({ pauses: select('pauses').value as Options['pauses'] })
 const keyInput = el<HTMLInputElement>('key')
 const languages = ['en', 'es'] as const
 const piperOptions = (id: string) =>

@@ -5,7 +5,7 @@ import { trimPadding } from './piper/kokoro.mjs'
 import { parseVoices, pcm } from './system'
 import { defaults } from './protocol'
 import { account, cloudSentence } from './cloud'
-import { speech } from './engines'
+import { speech, phrases } from './engines'
 import * as worker from './worker'
 
 test('speech marks list items as sentences and spaces headings, paragraphs and items', () => {
@@ -19,11 +19,11 @@ test('speech marks list items as sentences and spaces headings, paragraphs and i
   assert.deepEqual(
     parts.slice(1).map((p) => [p.text, p.pause]),
     [
-      ['Results', 620],
-      ['All done.', 170],
-      ['It took twelve milliseconds.', 480],
-      ['Review the A P I.', 350],
-      ['Try twenty five percent more.', 350]
+      ['Results', 400],
+      ['All done.', 150],
+      ['It took twelve milliseconds.', 400],
+      ['Review the A P I.', 250],
+      ['Try twenty five percent more.', 250]
     ]
   )
   assert.deepEqual(
@@ -43,6 +43,19 @@ test('speech marks list items as sentences and spaces headings, paragraphs and i
     'one thousand twenty four megabytes in one hundred milliseconds'
   )
   assert.equal([...announcement('Builder', 'done', 'The key is 123456.')].length, 1)
+})
+
+test('a long local opening breaks at a clause without losing text or adding a sentence pause', () => {
+  const opening = 'The first group has passed, and the second group is now ready for another review.'
+  const pieces = [...phrases({ text: opening, language: 'en', pause: 400 }, true)]
+  assert.equal(pieces.length, 2)
+  assert.equal(pieces[0].text, 'The first group has passed,')
+  assert.deepEqual(
+    pieces.map((p) => p.pause),
+    [40, 400]
+  )
+  assert.equal(pieces.map((p) => p.text).join(' '), opening)
+  assert.equal([...phrases({ text: opening, language: 'en' }, false)].length, 1)
 })
 
 test('Kokoro keeps quiet margins and internal pauses', () => {
@@ -87,6 +100,9 @@ test('local defaults do not require a key and a cloud selection without a key is
     assert.equal(state.options.engine, 'kokoro')
     assert.equal(state.options.kokoroEs, 'piper')
     assert.equal(state.options.speed, 95)
+    assert.equal(state.options.pauses, 'natural')
+    const update = await live.request('voice.action', { type: 'update', values: { pauses: 'short' } })
+    assert.equal(update.options.pauses, 'short')
     assert.deepEqual(await live.request('voice.account'), { connected: false, voices: [] })
     await assert.rejects(live.request('voice.action', { type: 'update', values: options }))
     assert.equal((await live.request('voice.state')).options.engine, 'kokoro')

@@ -12,7 +12,7 @@ together with the licence files its publisher ships.
 
 | Component | Version | Licence | Source | Used for |
 | --- | --- | --- | --- | --- |
-| [Kokoro-82M ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231) | v1.0, quantized | Apache-2.0 | Hugging Face | Kokoro model, tokenizer and styles. |
+| [Kokoro-82M ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231) | v1.0, uint8 (Apple silicon) or quantized (Intel and earlier caches) | Apache-2.0 | Hugging Face | Kokoro model, tokenizer and styles. |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime/tree/v1.21.1) (`onnxruntime-node`, `onnxruntime-common`) | 1.21.1 | MIT | npm registry | Runs Kokoro on the CPU. |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (`sherpa-onnx-node`, `sherpa-onnx-darwin-arm64` or `-x64` from npm) | 2.0.1 | Apache-2.0 | npm registry | Runs the Piper voice models on the CPU. |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (inside the sherpa-onnx macOS package) | as bundled by sherpa-onnx 2.0.1 | MIT | npm registry | Neural network inference. |

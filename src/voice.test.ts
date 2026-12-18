@@ -460,7 +460,10 @@ test('worker routes the paired bot through its environment and explains short al
           orca,
           {
             present: async () => true,
-            play: async () => {}
+            play: async (source) => {
+              for await (const _ of source) {
+              }
+            }
           },
           f.read,
           async function* (parts) {
