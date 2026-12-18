@@ -26,17 +26,29 @@ export function language(text: string, fallback: Language = 'en'): Language {
 
 const sensitive =
   /(?:password|passwd|passphrase|contrase[ñn]a|credencial|credential|secret|token|clave|api[ _-]?key|private[ _-]?key|bearer|authorization|cookie|recovery phrase|seed phrase|one.time|verification code|código de acceso|\bpin\b|\botp\b|BEGIN [A-Z ]*KEY|(?:sk|ghp|github_pat|xox\w|AKIA)[_-][\w-]+|\S+@\S+|\d{5,}|[A-Za-z0-9+_-]{24,}(?![a-z]))/i
+// Remove complete address tokens before the conservative credential check.
+// Unrecognised @ tokens and other credential markers still suppress the line.
+const address =
+  /(?<!\S)[<(*\[]*[\p{L}\d._%+-]+@(?:[\p{L}\d-]+\.)+[\p{L}]{2,}[>)*\]]*(?=[.,;:!?]?(?:\s|$))/gu
+
 const command =
   /^(?:[$%>]\s|(?:sudo|git|gh|npm|npx|pnpm|yarn|bun|node|python\d*|curl|wget|bash|zsh|sh|cd|ls|rm|cp|mv|mkdir|chmod|cat|echo|docker|brew|cargo|make|pip|orca(?= (?:plugin|agent|bot|terminal|orchestration)\b)|export|import|const|let|var|function|class|select .* from)\s)/i
 
 export function cleanup(raw: string, pauses: number[] = []): string[] {
   const clean: string[] = []
+  let soft = false
   let redactNext = false
   let privateKey = false
   let fence = ''
   for (let line of raw.normalize('NFKC').split(/\r?\n/)) {
+    const hardBreak = /  $/.test(line)
     line = line.trim()
-    const pause = /^#{1,6}\s/.test(line) ? 620 : /^(?:[-*+•]|\d+[.)])\s/.test(line) ? 350 : 480
+    if (!line && !fence && clean.length) pauses[clean.length - 1] = 400
+    const join = soft
+    soft = false
+    const heading = /^#{1,6}\s/.test(line)
+    const item = /^(?:[-*+•]|\d+[.)])\s/.test(line)
+    const structured = item || line.includes('|')
     const block = /^(\x60{3,}|~{3,})/.exec(line)?.[1]
     if (block) {
       if (!fence) fence = block
@@ -53,6 +65,9 @@ export function cleanup(raw: string, pauses: number[] = []): string[] {
       redactNext = false
       continue
     }
+    const redacted = line.replace(address, ' ')
+    if (redacted !== line && /(?:[:=]| is| es)\s*$/i.test(line)) redactNext = true
+    line = redacted
     if (sensitive.test(line.replace(/(?:https?:\/\/|www\.)\S+|\S*[\\/]\S*|\b[\da-f]{7,}\b/gi, ' '))) {
       redactNext = /(?:[:=]| is| es)\s*$/i.test(line)
       continue
@@ -90,9 +105,22 @@ export function cleanup(raw: string, pauses: number[] = []): string[] {
       .replace(/\s+([.,!?])/g, '$1')
       .replace(/^[, ]+|[, ]+$/g, '')
     if (/(?:\p{L}|\d%)/u.test(line) && !/^(?:(?:and|or|y|o)\b[ .,]*)+$/i.test(line)) {
-      if (pause === 350 && !/[.!?]$/.test(line)) line += '.'
-      clean.push(line)
-      pauses.push(pause)
+      if (item && !/[.!?]$/.test(line)) line += '.'
+      // Merge soft wraps only after filtering each source line independently.
+      const last = clean.length - 1
+      if (join && !heading && !structured) clean[last] += ' ' + line
+      else {
+        if (last >= 0 && (heading || structured))
+          pauses[last] = Math.max(pauses[last], heading ? 400 : 250)
+        clean.push(line)
+        pauses.push(0)
+      }
+      soft = !heading && !structured && !hardBreak && !/[.!?:]$/.test(line)
+      pauses[clean.length - 1] = heading
+        ? 400
+        : structured || hardBreak || line.endsWith(':')
+          ? 250
+          : 150
     }
   }
   return clean
@@ -117,7 +145,7 @@ export function* sentences(
         yield {
           text: normalizeSpeech(text, fallback),
           language: fallback,
-          pause: rest ? (/[.!?]$/.test(text) ? 170 : 40) : (pauses[index] ?? 400)
+          pause: rest ? (/[.!?]$/.test(text) ? 150 : 40) : (pauses[index] ?? 400)
         }
     }
   }
@@ -130,9 +158,10 @@ export function speaker(name: string) {
     : 'Orca'
 }
 
-export function announcement(name: string, state: string, body: string) {
+export function announcement(name: string, state: string, body: string, filtered?: () => void) {
   const pauses: number[] = []
   const rows = cleanup(body, pauses)
+  if (state === 'done' && body && !rows.length) filtered?.()
   if (state === 'item' || state === 'waiting' || state === 'blocked') {
     const question = rows.filter((s) => s.length <= 125 && /^[^.!?]+\?$/.test(s)).pop()
     if (question) {
@@ -153,5 +182,5 @@ export function announcement(name: string, state: string, body: string) {
           : state === 'item'
             ? who + ' has an item that needs you.'
             : who + ' replied.'
-  return sentences([intro, ...rows], lang, [300, ...pauses])
+  return sentences([intro, ...rows], lang, [150, ...pauses])
 }

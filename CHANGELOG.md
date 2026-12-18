@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 
 ### Changed
 
+- Stream each reply through one macOS audio player, keep the chosen local voices warm, and speed
+  up Kokoro on Apple silicon with its 8-bit model (a 177 MB download).
 - Name the plugin "Voice: Read Bot Replies Aloud" and describe it so people searching Orca's
   plugin browser for voice, text to speech, TTS, read aloud, Kokoro, Piper or ElevenLabs find it.
   The panel, status bar item and commands keep the name Voice.
@@ -23,8 +25,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 - Security reports can also be emailed to business@wizhelp.net, and conduct reports go there
   instead of the vulnerability form.
 
+### Fixed
+
+- Read full replies instead of collapsing them to a short alert when a paragraph contained an
+  email address. Voice now leaves out the address, retries chat history that is still missing,
+  and explains any short alert in the panel and the plugin logs.
+
 ### Added
 
+- A **Pauses** setting under Engine: Short, Natural (default) or Long, scaled to the speech
+  speed. Lines that only wrap are joined, and list items, headings and paragraphs keep distinct
+  pauses.
 - `node dev/harness/shoot.mjs` renders the real panel with sample bots in headless Chrome and
   writes the listing images and the GitHub social preview.
 

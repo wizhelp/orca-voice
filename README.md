@@ -52,9 +52,10 @@ You need a Mac with **Orca 1.4.274 or newer**. For the Kokoro and Piper voices y
 2. **Open the panel.** Click the speaker icon in Orca's right sidebar.
 
 3. **Download a voice.** Open **Engine**, keep **Kokoro-82M** and press the play button beside
-   **English**. The first play downloads the speech engine and the voice; progress shows under
-   **Mute all**. Press play beside **Spanish** to fetch the Spanish voice too. Allow about 450 MB
-   of disk space for both. Each download happens once.
+   **English**. The first play downloads the speech engine, the Kokoro model (177 MB on Apple
+   silicon, 92 MB on Intel) and the voice; progress shows under **Mute all**. Press play beside
+   **Spanish** to fetch the Spanish voice too. Allow about 550 MB of disk space for both. Each
+   download happens once.
 
 4. **Switch on a bot.** Turn on the switch beside a bot, then ask it something. When the reply is
    finished, Voice reads it.
@@ -79,7 +80,7 @@ All engines speak English and Spanish. The local engines run on the CPU and need
 
 | Engine | Sound | Works offline | Needs | Licence | Platforms |
 | --- | --- | --- | --- | --- | --- |
-| **Kokoro-82M** (recommended) | Most natural of the local voices | Yes, after a one-time download of the engine and a 92 MB model | Node.js 22+ | Apache-2.0 model and voices | macOS |
+| **Kokoro-82M** (recommended) | Most natural of the local voices | Yes, after a one-time download of the engine and a 177 MB model (92 MB on Intel) | Node.js 22+ | Apache-2.0 model and voices | macOS |
 | **Piper** | Clear and light; a little more synthetic | Yes, after a one-time download of the engine and 60–115 MB per voice | Node.js 22+ | Public domain, CC0 or Unlicense voices | macOS |
 | **macOS voices** | Depends on the voice; Enhanced and Premium voices sound best | Yes | Nothing extra | Apple's terms | macOS |
 | **ElevenLabs** (optional) | High-quality cloud voices from your account | No: text goes to ElevenLabs | An ElevenLabs account and API key; may use paid credits | ElevenLabs' terms | macOS |
@@ -149,6 +150,7 @@ alert that has waited more than 90 seconds is dropped.
 | Bot switches | Which bots you hear. All off to start. |
 | **English** / **Spanish** | The voice for each language, with a play button to preview it. |
 | **Speed** | 60 to 160 %, default 95 %. ElevenLabs allows 70 to 120 %. |
+| **Pauses** | **Short**, **Natural** (default) or **Long**, under **Engine**. At 100 % speed, Natural leaves about 150 ms between sentences, 250 ms between list items or lines and 400 ms at paragraphs and headings; Short and Long scale these down or up, and faster speech shortens them. Lines that only wrap add no pause. |
 | **Volume** | 0 to 100 %, default 35 %. 0 works like mute. |
 
 Your choices are kept when Orca restarts. All settings live in the panel; Voice adds nothing to
@@ -163,8 +165,9 @@ Short version: with a local engine, nothing Voice reads leaves your Mac. Details
   the Orca command-line tool that comes with Orca. It never writes to chats and never reads
   terminals, files in your projects or your screen.
 - **What it stores:** your settings and the id and name of each bot you switched on, in Orca's
-  plugin storage. The optional ElevenLabs key is in Orca's encrypted secrets. Each spoken sentence
-  is a temporary audio file, readable only by you, deleted as soon as it has played.
+  plugin storage. The optional ElevenLabs key is in Orca's encrypted secrets. Audio goes to the
+  player in memory; only the macOS voices write temporary audio files, in a private folder that
+  is removed after use.
 - **What goes online:** the one-time downloads of the speech engine (npm) and voices (Hugging
   Face), each checked against a hash in the source; and, only if you enable it, ElevenLabs.
 - **Who can hear it:** anyone near your Mac. Keep sensitive bots off or use alerts only.
@@ -177,7 +180,7 @@ When you install Voice, Orca shows this list and asks you to approve it.
 
 | Access | Why |
 | --- | --- |
-| **Runs its own code** (trusted worker) | To ask the Orca command-line tool about your bots, check whether the Mac is locked or idle, download and verify voices, run the speech engine, play audio and, if you enable it, call ElevenLabs. Like any trusted worker it runs with your user account's access; all of its code is in this repository. |
+| **Runs its own code** (trusted worker) | To ask the Orca command-line tool about your bots, check whether the Mac is locked or idle, download and verify voices, run the speech engine, play audio through macOS (AVFoundation, from a fixed `osascript` program) and, if you enable it, call ElevenLabs. Like any trusted worker it runs with your user account's access; all of its code is in this repository. |
 | **Its own storage** (`storage:own`) | To remember your settings and the bots you switched on. |
 | **Its own secrets** (`secrets:own`) | To keep your optional ElevenLabs key encrypted. |
 
@@ -207,6 +210,7 @@ Help with Windows or Linux support is welcome; see [CONTRIBUTING.md](CONTRIBUTIN
 | "Away" or "Silent · locked, idle or unavailable" | Voice only speaks while you are at your Mac. Choose a longer time under **While you're away**. |
 | Nothing is spoken | Is the bot switched on, **Mute all** off and the volume above 0? Anything that was already there when you switched the bot on is skipped on purpose. |
 | A download stops or fails its check | Quit Orca, delete `~/Library/Caches/orca-voice` and try again. |
+| "Short alert only." followed by a reason | Voice said who replied but could not read the reply: nothing speakable was left after filtering, or Orca could not return the complete reply in time. The reason is also in the logs. |
 | Something else | `orca plugin logs wizhelp.voice --json` shows what Voice reported. [Open an issue](https://github.com/wizhelp/orca-voice/issues) with the message, without chat contents. |
 
 ## FAQ
@@ -245,9 +249,13 @@ working bot is waiting for you. Every answer must carry the id and name of the b
 on, or Voice says nothing. Automation prompts, tool output and `NO_REPLY` are skipped.
 
 The reply is cleaned (code, paths, links and likely secrets removed; numbers, units and
-abbreviations expanded), split into sentences and spoken one sentence ahead of playback, with
-pauses after list items, paragraphs and headings. Kokoro and Piper run in a separate Node.js
-process; text reaches it over a private channel, never on a command line.
+abbreviations expanded) and split into sentences. Lines that only wrap are joined, while list
+items, headings and paragraphs keep their own pauses. One macOS audio player plays the whole
+reply, with up to three segments and the silence between them scheduled ahead, so speech flows
+without gaps; heavy CPU load or a slow first download can still lengthen one. While a bot is on
+and Voice is audible, the chosen local voices are kept loaded from the cache, so the first reply
+starts quickly. Kokoro and Piper run in a separate Node.js process; text reaches it over a
+private channel, never on a command line.
 
 **Known limits.** A chat that changes twice between checks, or closes quickly, can be missed.
 Some permission prompts do not show as "waiting" in Orca's CLI, so Voice cannot announce them.

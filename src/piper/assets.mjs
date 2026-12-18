@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -160,25 +161,45 @@ const styles = {
   ef_dora: 'f66ec66bd295acb18372e37008533a9a3228483ccd294e7538d5d9294ac9a532',
   em_alex: '27809e9eafdcbcfff90a3016c697568676531de2a2c39cee29c96c7bd6b83e95'
 }
+// The uint8 export is substantially faster on Apple silicon. Keep an
+// existing installation usable offline if the upgrade cannot be fetched.
+const legacy = join(kokoroRoot, 'model')
+const preferred = process.arch === 'arm64' ? join(kokoroRoot, 'model-uint8') : legacy
+let useLegacy = false
+export function kokoroModel() {
+  return existsSync(preferred) ? preferred : legacy
+}
+export function cached(id) {
+  return Object.hasOwn(voices, id)
+    ? existsSync(join(models, id))
+    : existsSync(preferred) && existsSync(join(kokoroRoot, id))
+}
 async function kokoro(id, report, signal) {
   const url =
     'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/' + kokoroRevision + '/'
-  await install(join(kokoroRoot, 'model'), async (dir) => {
-    await download(
-      url + 'tokenizer.json',
-      join(dir, 'tokenizer.json'),
-      [3497, '77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34'],
-      () => {},
-      signal
-    )
-    await download(
-      url + 'onnx/model_quantized.onnx',
-      join(dir, 'model.onnx'),
-      [92361116, 'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478'],
-      (p) => report('Kokoro · ' + p + '%'),
-      signal
-    )
-  })
+  if (!useLegacy)
+    await install(preferred, async (dir) => {
+      await download(
+        url + 'tokenizer.json',
+        join(dir, 'tokenizer.json'),
+        [3497, '77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34'],
+        () => {},
+        signal
+      )
+      await download(
+        url + (preferred === legacy ? 'onnx/model_quantized.onnx' : 'onnx/model_uint8.onnx'),
+        join(dir, 'model.onnx'),
+        preferred !== legacy
+          ? [177464632, '6607a397d77b8514065420b7c1e7320117f7aabfdb45ce15f0050c5b0fe75aea']
+          : [92361116, 'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478'],
+        (p) => report('Kokoro · ' + p + '%'),
+        signal
+      )
+    }).catch((error) => {
+      if (signal.aborted || !existsSync(legacy)) throw error
+      useLegacy = true
+      report('Using cached Kokoro model')
+    })
   await install(join(kokoroRoot, id), (dir) =>
     download(
       url + 'voices/' + id + '.bin',

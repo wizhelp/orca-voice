@@ -26,12 +26,14 @@ aim to reply within a week.
   origin, refuses redirects and displays only sanitized errors. Removing the key switches
   active cloud speech back to local playback.
 - Local text reaches the speech process over Node's private IPC channel or standard input, never as a command-line
-  argument. All programs (`orca`, `ioreg`, `afplay`, `say`, `tar`, `node`) are started without a shell.
+  argument. All programs (`orca`, `ioreg`, `osascript`, `say`, `tar`, `node`) are started without a shell.
 - Downloads (the speech engine from the npm registry and voices from Hugging Face) use fixed HTTPS
   URLs at pinned versions and are checked against hashes in the source before they are unpacked or
   loaded.
-- Each spoken sentence is written to a temporary WAV file readable only by you and deleted after
-  playback. A crash can leave one behind in the system temporary folder.
+- The player runs a fixed JavaScript for Automation program using AVFoundation. Its standard
+  input receives only audio samples and numeric frame lengths. It does not control other apps.
+  Only macOS system voice synthesis uses temporary WAV files. Voice removes the private folder
+  after synthesis. A crash can leave files behind in the system temporary folder.
 
 ## Out of scope
 

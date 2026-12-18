@@ -1,18 +1,18 @@
 # Engines and voices
 
 Voice can speak with four engines. Choose one in the panel under **Engine**; each language
-(English and Spanish) has its own voice. Speed and volume apply to every engine.
+(English and Spanish) has its own voice. Speed, pauses and volume apply to every engine.
 
 | Engine | Runs | Download | Needs | Best for |
 | --- | --- | --- | --- | --- |
-| [Kokoro-82M](#kokoro-82m) | On your Mac's CPU, offline | Engine and a 92 MB model, once | Node.js 22+ | The most natural local voices (default for English) |
+| [Kokoro-82M](#kokoro-82m) | On your Mac's CPU, offline | Engine and a 177 MB model (92 MB on Intel), once | Node.js 22+ | The most natural local voices (default for English) |
 | [Piper](#piper) | On your Mac's CPU, offline | Engine and 60–115 MB per voice, once | Node.js 22+ | Small, fast voices (default for Spanish) |
 | [macOS](#macos-voices) | On your Mac, offline | None | Nothing extra | No downloads; uses voices you already have |
 | [ElevenLabs](#elevenlabs) | In the cloud | None | Account and API key | Cloud voices from your ElevenLabs account |
 
 Kokoro and Piper are started with the Node.js that Homebrew or the nodejs.org installer puts in
 `/opt/homebrew/bin` or `/usr/local/bin`; a Node.js that only a version manager provides is not
-found. Downloads go to `~/Library/Caches/orca-voice/v1`. Allow about 450 MB for the default
+found. Downloads go to `~/Library/Caches/orca-voice/v1`. Allow about 550 MB for the default
 English and Spanish voices.
 
 Every download comes from a fixed address at a pinned version (the npm registry for the engines,
@@ -22,9 +22,11 @@ Hugging Face for the voices) and is checked against a SHA-256 or SHA-512 hash in
 ## Kokoro-82M
 
 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) is a small open text-to-speech model with
-natural-sounding voices. Voice uses the quantized
-[ONNX export](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) and runs it with ONNX
-Runtime on the CPU.
+natural-sounding voices. Voice runs its
+[ONNX export](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) with ONNX Runtime on
+the CPU: the 8-bit model (177 MB), which is much faster on Apple silicon, or the quantized model
+(92 MB) on Intel. A Mac that already has the quantized model from an earlier version downloads the
+8-bit one on its next Kokoro play, and keeps using the old one if that download fails.
 
 | Language | Voices | Licence |
 | --- | --- | --- |
@@ -83,8 +85,9 @@ Before any engine speaks, Voice:
 
 - removes code blocks, inline code, shell commands, file paths, links, hashes and text that looks
   like a password, token or key;
-- reads headings, list items and table rows as sentences, with a longer pause after paragraphs
-  and headings;
+- joins lines that only wrap, and reads headings, list items and table rows as sentences, with
+  longer pauses after list items and longer still after paragraphs and headings (**Pauses**:
+  Short, Natural or Long, scaled to the speed);
 - expands common numbers, units, abbreviations and symbols in English and Spanish;
 - detects the language of each sentence; very short or mixed sentences follow the one before.
 

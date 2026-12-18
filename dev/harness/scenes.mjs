@@ -18,6 +18,7 @@ const options = {
   muted: false,
   volume: 35,
   speed: 95,
+  pauses: 'natural',
   engine: 'kokoro',
   kokoroEn: 'af_heart',
   kokoroEs: 'piper',

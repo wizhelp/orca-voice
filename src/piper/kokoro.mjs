@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { kokoroRoot } from './assets.mjs'
+import { kokoroRoot, kokoroModel } from './assets.mjs'
 import { assembleSentences, splitClauses } from './phonemize.mjs'
 
 // The ONNX export uses a character vocabulary and a 256-float style
 // embedding for each possible phoneme count. Reserve two boundary tokens.
 export async function loadKokoro(ort, espeak) {
-  const file = (name) => join(kokoroRoot, 'model', name)
+  const file = (name) => join(kokoroModel(), name)
   const vocab = JSON.parse(await readFile(file('tokenizer.json'), 'utf8')).model.vocab
   const session = await ort.InferenceSession.create(file('model.onnx'), {
     executionProviders: ['cpu'],
