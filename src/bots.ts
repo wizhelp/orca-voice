@@ -37,7 +37,6 @@ export type Notice = {
   fallback?: ReplyIssue
   kind: 'done' | 'waiting' | 'blocked' | 'item'
   bot: Bot
-  key: string
   at: number
   text: string
   mail?: boolean
@@ -86,6 +85,13 @@ function isMail(prompt: string) {
   return /^(?:─+ From:|\[Agent mail|<orchestration)/i.test(prompt.trim())
 }
 
+// A worker completion wakes the coordinator to finish its answer to the
+// owner. Only accept that final answer when it appears in the bot index.
+// Ordinary agent messages (including status and handoff) stay opt-in.
+function workerCompletion(prompt: string) {
+  return /^─+ From:[^\r\n]*\(worker_done\)[ \t]*─+\r?\n/i.test(prompt.trim())
+}
+
 function excluded(prompt: string) {
   return /^(?:\[automati|\[Orca|<system)/i.test(prompt.trim())
 }
@@ -103,13 +109,18 @@ function completedTurn(chat: Chat, data: Transcript) {
     return 'mismatched'
   if (last?.role === 'system') return null
   if (!asked || last?.role !== 'assistant' || !last.text?.trim()) return 'incomplete'
-  return { asked, text: last.text }
+  const completion = workerCompletion(asked)
+  if (completion) {
+    const preview = compact(chat.lastSaid || '').slice(0, 120)
+    if (!preview || !compact(last.text).startsWith(preview)) return 'incomplete'
+  }
+  return { asked, text: last.text, mail: isMail(asked) && !completion }
 }
 
 export function answerText(chat: Chat, data: Transcript, includeMail = false) {
   if (data.kind !== 'chat' || data.orcaSessionId !== chat.id || data.state !== 'done') return ''
   const turn = completedTurn(chat, data)
-  if (!turn || typeof turn === 'string' || (!includeMail && isMail(turn.asked))) return ''
+  if (!turn || typeof turn === 'string' || (!includeMail && turn.mail)) return ''
   return turn.text
 }
 
@@ -121,8 +132,16 @@ type Cursor = {
   failures: number
   pending: boolean
   alerted: boolean
+  fallback: boolean
   turn?: string
 }
+
+export type PollDecision = {
+  stage: 'retry' | 'ignored' | 'skipped'
+  reason:
+    ReplyIssue | 'expired' | 'invalid' | 'duplicate' | 'silent' | 'working' | 'baseline' | 'unavailable'
+}
+type Trace = (decision: PollDecision) => void
 
 // Keep hashes and timestamps only between polls. The first snapshot of a
 // bot is a baseline. No historical replies or existing items are announced.
@@ -135,7 +154,8 @@ export class Snapshot {
     private bot: Bot,
     private call: Read,
     private notify: (notice: Notice) => void,
-    private problem: (issue: ReplyIssue) => void = () => {}
+    private problem: (issue: ReplyIssue) => void = () => {},
+    private trace: Trace = () => {}
   ) {}
 
   private async place(environment: string, chat: Chat) {
@@ -152,7 +172,8 @@ export class Snapshot {
   ) {
     // Give the transcript time to catch up with the index. Don't read a
     // possibly stale or truncated preview aloud, even as a last resort.
-    if (++cursor.failures !== 3) return
+    this.trace({ stage: 'retry', reason: issue })
+    if (++cursor.failures !== 3 || cursor.fallback) return
     const asked = chat.lastAsked?.trim()
     const said = chat.lastSaid?.trim()
     if (
@@ -165,11 +186,12 @@ export class Snapshot {
       (issue === 'incomplete' ||
         (await this.place(environment, chat).catch(() => undefined)) === 'done')
     ) {
-      cursor.pending = false
+      // A short fallback is an alert, not proof the full reply arrived.
+      // Continue retrying this turn until the freshness window closes.
+      cursor.fallback = true
       this.notify({
         bot: this.bot,
         kind: 'done',
-        key: chat.id,
         at: cursor.activity,
         text: '',
         mail: isMail(asked),
@@ -202,7 +224,11 @@ export class Snapshot {
     for (const item of board.items as Item[]) {
       if (item.owner?.botId !== bot.id || !item.uid) continue
       items.add(item.uid)
-      if (this.initialized && !this.items.has(item.uid) && item.updatedAt >= this.since) {
+      if (
+        this.initialized &&
+        !this.items.has(item.uid) &&
+        (!Number.isFinite(item.updatedAt) || item.updatedAt >= this.since)
+      ) {
         const question = item.question
         const text =
           typeof question === 'string'
@@ -213,7 +239,7 @@ export class Snapshot {
                 typeof question.question === 'string'
               ? question.question
               : ''
-        this.notify({ bot, kind: 'item', key: 'item:' + item.uid, at: item.updatedAt, text })
+        this.notify({ bot, kind: 'item', at: item.updatedAt, text })
       }
     }
     this.items = items
@@ -236,16 +262,21 @@ export class Snapshot {
         summary,
         pending: false,
         alerted: !!previous?.pending && previous.alerted,
+        fallback: !!previous?.pending && previous.fallback,
         turn: previous?.turn
       }
       this.known.set(chat.id, cursor)
-      if (
-        !this.initialized ||
-        !Number.isFinite(cursor.activity) ||
-        cursor.activity < this.since ||
-        Date.now() - cursor.activity > lifetime
-      )
+      if (!this.initialized || cursor.activity < this.since) {
+        if (this.initialized) this.trace({ stage: 'ignored', reason: 'baseline' })
         continue
+      }
+      if (!Number.isFinite(cursor.activity) || Date.now() - cursor.activity > lifetime) {
+        this.trace({
+          stage: 'skipped',
+          reason: Number.isFinite(cursor.activity) ? 'expired' : 'invalid'
+        })
+        continue
+      }
       // The chat index and history are separate reads. Keep retrying incomplete
       // history, even when the preview does not change again.
       cursor.pending = true
@@ -263,17 +294,19 @@ export class Snapshot {
         continue
       }
       if (result.orcaSessionId !== chat.id || result.kind !== 'chat') {
-        cursor.pending = false
-        this.problem('mismatched')
+        await this.missing(environment, chat, cursor, 'mismatched')
         continue
       }
       if (result.state === 'working') {
         cursor.failures = 0
+        this.trace({ stage: 'retry', reason: 'working' })
         if (cursor.alerted) continue
-        const place = await this.place(environment, chat)
+        const place = await this.place(environment, chat).catch(() => {
+          this.trace({ stage: 'retry', reason: 'unavailable' })
+        })
         if (place !== 'waiting' && place !== 'blocked') continue
         cursor.alerted = true
-        this.notify({ bot, kind: place, key: chat.id, at: cursor.activity, text: '' })
+        this.notify({ bot, kind: place, at: cursor.activity, text: '' })
         continue
       }
       if (result.state !== 'done') {
@@ -286,20 +319,30 @@ export class Snapshot {
         continue
       }
       cursor.pending = false
-      if (!reply) continue
-      const { asked, text } = reply
+      if (!reply) {
+        this.trace({ stage: 'ignored', reason: 'silent' })
+        continue
+      }
+      const { asked, text, mail } = reply
       const turn = digest(JSON.stringify([asked, text]))
-      if (cursor.turn === turn) continue
+      if (cursor.turn === turn) {
+        // A newly changed index can arrive before history advances. A
+        // repeated old answer must not consume the new observation.
+        const preview = compact(chat.lastSaid || '').slice(0, 120)
+        cursor.pending = !!preview && !compact(text).startsWith(preview)
+        this.trace({ stage: cursor.pending ? 'retry' : 'ignored', reason: 'duplicate' })
+        continue
+      }
       cursor.turn = turn
       this.notify({
         bot,
         kind: text.length <= 125 && /^[^.!?]+\?$/.test(text.trim()) ? 'waiting' : 'done',
-        key: chat.id,
         at: cursor.activity,
         text,
-        mail: isMail(asked)
+        mail
       })
     }
+    if (!this.initialized) this.trace({ stage: 'ignored', reason: 'baseline' })
     this.initialized = true
   }
 }
@@ -312,7 +355,8 @@ export class Bots {
   constructor(
     private notify: (notice: Notice) => void,
     private unavailable: (issue?: ReplyIssue) => void,
-    private call: Read = read
+    private call: Read = read,
+    private trace: Trace = () => {}
   ) {}
   async list(): Promise<Bot[]> {
     this.directory = targets((await this.call('local', 'bot', 'list')).bots)
@@ -339,6 +383,9 @@ export class Bots {
         },
         (issue) => {
           if (this.observers.get(bot.id) === observer) this.unavailable(issue)
+        },
+        (decision) => {
+          if (this.observers.get(bot.id) === observer) this.trace(decision)
         }
       )
       this.observers.set(bot.id, observer)

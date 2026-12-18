@@ -33,6 +33,7 @@ const state = {
   options: scene.options,
   status: scene.status,
   last: scene.last,
+  reading: scene.reading,
   ...(scene.active ? { active: scene.active } : {})
 }
 const answers = {
@@ -59,7 +60,17 @@ globalThis.orca = {
 
 // Once the panel has drawn, open the section the scene shows and tell the shooter it is ready.
 setTimeout(() => {
-  if (scene.open) document.getElementById(scene.open)?.click()
+  if (scene.reading) {
+    document.querySelector('.disclosure')?.click()
+    for (const animation of document.getAnimations()) {
+      animation.pause()
+      animation.currentTime = 1080
+    }
+  }
+  if (scene.open) {
+    for (const label of document.querySelectorAll('nav span')) label.style.transition = 'none'
+    document.getElementById(scene.open)?.click()
+  }
   setTimeout(() => {
     document.body.dataset.ready = 'true'
     parent?.postMessage({ ready: params.toString() }, '*')

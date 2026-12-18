@@ -97,6 +97,7 @@ test('local defaults do not require a key and a cloud selection without a key is
   const live = await mountWorker(worker, { host: mockHost() })
   try {
     const state = await live.request('voice.state')
+    assert.deepEqual(state, JSON.parse(JSON.stringify(state)))
     assert.equal(state.options.engine, 'kokoro')
     assert.equal(state.options.kokoroEs, 'piper')
     assert.equal(state.options.speed, 95)

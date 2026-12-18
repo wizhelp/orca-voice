@@ -8,6 +8,31 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
+### Added
+
+- Expand a bot card by click or keyboard to follow the current phrase with an estimated word
+  caret. A purple light traces the speaking card and stays still with reduced motion.
+- Use Option + Shift + Command + K to skip or Option + Shift + Command + M to mute and unmute.
+
+### Changed
+
+- Settings icons reveal labels on hover or keyboard focus. Opening settings keeps the bot
+  list in place. A brief hover delay prevents flashing labels as you move between icons. The
+  icons sit close together at rest. Reduced motion disables the animation. Press Escape, click
+  outside or click the open icon to dismiss the sheet.
+- Use stacked sliders for speed and volume and three buttons for pauses. Volume now adjusts
+  active and queued audio on a perceptual curve. Speed changes apply from the next synthesis.
+- Document startup with the sidebar closed and check that saved bots start without a panel.
+
+### Fixed
+
+- Read a coordinator’s confirmed chat answer after a worker finishes, even when an item alert
+  arrives first. Ordinary agent mail remains opt-in.
+- Keep alerts and replies in arrival order, retry delayed history and continue after Skip or
+  a playback failure. Show recent skip reasons in the panel and trace decisions without chat text.
+
 ## [0.4.1] - 2026-12-18
 
 ### Changed
@@ -103,7 +128,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 - Sidebar panel with mute, skip, bot switches, full replies or alerts only, voice choice, volume,
   speed and idle limit; palette commands to skip and mute; a status bar item to mute.
 
-[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/wizhelp/orca-voice/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/wizhelp/orca-voice/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/wizhelp/orca-voice/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wizhelp/orca-voice/compare/v0.2.0...v0.3.0

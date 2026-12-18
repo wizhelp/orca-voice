@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "voice",
   "name": "Voice: Read Bot Replies Aloud",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Read aloud the replies of the Orca bots you choose, with natural text to speech (TTS) that runs offline on your Mac, and hear a short spoken alert when a bot needs you. Speaks English and Spanish with local Kokoro, Piper or macOS voices, or optional ElevenLabs streaming with your own key.",
   "author": {
     "name": "wizhelp",
@@ -20,7 +20,7 @@
   "screenshots": [
     {
       "path": "docs/listing/screenshot-1.png",
-      "alt": "Sample bots Builder and Release switched on, Builder reading its reply aloud; the bot list in the dark theme; the Alerts settings",
+      "alt": "Builder reading a sample reply with an estimated word caret in light and dark themes, and the Alerts settings open above the list",
       "caption": "Choose which bots read their replies aloud"
     },
     {
@@ -69,6 +69,16 @@
       {
         "id": "voice.mute",
         "title": "Voice: Mute or unmute"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "voice.skip",
+        "key": "Mod+Alt+Shift+K"
+      },
+      {
+        "command": "voice.mute",
+        "key": "Mod+Alt+Shift+M"
       }
     ]
   },

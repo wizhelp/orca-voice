@@ -7,7 +7,7 @@ The images Orca's plugin pages and this README show. All of them use made-up sam
 | --- | --- | --- |
 | `icon.png` | 256×256 | Plugin icon (`icon` in `orca-plugin.json`) |
 | `cover.png` | 1600×1000 | Top of the plugin page (`cover`) |
-| `screenshot-1.png` | 1280×800 | Bots, a reply being read, Alerts |
+| `screenshot-1.png` | 1280×800 | Expanded speaking card in light and dark, Alerts |
 | `screenshot-2.png` | 1280×800 | The Kokoro, Piper and macOS engines |
 | `screenshot-3.png` | 1280×800 | ElevenLabs, away, muted |
 | `social-preview.png` | 1280×640 | GitHub's social preview (uploaded by hand in the repository settings) |

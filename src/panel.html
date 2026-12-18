@@ -160,55 +160,92 @@
       #error {
         color: var(--red);
       }
+      #skips {
+        font-size: 12px;
+        margin-top: 6px;
+        color: var(--muted);
+      }
+      #skips summary {
+        cursor: pointer;
+      }
+      #skips ol {
+        padding-left: 20px;
+        margin: 6px 0;
+      }
       #sending {
         color: var(--gold);
       }
+
+      .toolbar {
+        position: relative;
+        margin-top: 6px;
+      }
       nav {
         display: flex;
-        gap: 2px;
+        gap: 3px;
+        padding-bottom: 6px;
         border-bottom: 1px solid var(--line);
-        margin: 6px 0 10px;
         overflow-x: auto;
       }
       nav button {
         border: 0;
-        border-radius: 0;
-        border-bottom: 2px solid transparent;
         background: none;
         color: var(--muted);
-        font: inherit;
-        padding: 6px 9px 7px;
-      }
-      nav button:focus-visible {
+        gap: 0;
+        padding: 7px 9px;
         outline-offset: -2px;
       }
-      nav button:hover:enabled {
+      nav button svg {
+        width: 16px;
+        height: 16px;
+      }
+      nav span {
+        /* Animate to the label's actual width so shorter labels use
+           the whole transition and leave no space when collapsed. */
+        interpolate-size: allow-keywords;
+        width: 0;
+        opacity: 0;
+        overflow: hidden;
+        transition-property: width, padding-left, opacity;
+        transition-duration: 220ms;
+        transition-timing-function: ease-out;
+      }
+      nav:not(:has([aria-expanded='true'])) button:is(:hover, :focus-visible) span,
+      nav button[aria-expanded='true'] span {
+        width: max-content;
+        padding-left: 6px;
+        opacity: 1;
+        transition-duration: 180ms;
+      }
+      nav:not(:has([aria-expanded='true'])) button:hover:not(:focus-visible) span {
+        transition-delay: 100ms;
+      }
+      nav button:hover:enabled,
+      nav button[aria-expanded='true'] {
         color: var(--ink);
-        border-color: transparent;
+        background: var(--surface);
       }
-      nav button[aria-expanded='true'],
-      nav button[aria-expanded='true']:hover:enabled {
-        color: var(--ink);
-        border-bottom-color: var(--orca-primary, var(--blue));
-        font-weight: 600;
-      }
-      @container (max-width: 560px) {
-        nav button {
-          padding-inline: 7px;
-        }
-        nav:has([aria-expanded='true']) [aria-expanded='false'] span {
-          display: none;
-        }
-      }
-      @container (max-width: 310px) {
-        nav [aria-expanded='false'] span {
-          display: none;
-        }
+      nav button[aria-expanded='true'] {
+        color: var(--purple);
+        background: color-mix(in srgb, var(--purple) 11%, transparent);
       }
       .settings {
-        padding: 4px 1px 14px;
-        border-bottom: 1px solid var(--line);
-        margin-bottom: 12px;
+        position: absolute;
+        inset: calc(100% + 4px) 0 auto;
+        z-index: 2;
+        padding: 14px;
+        background: var(--orca-background, #fff);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow:
+          0 10px 28px #0002,
+          0 2px 6px #0001;
+        max-height: max(180px, calc(100dvh - 170px));
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      .toolbar:has([aria-expanded='true']) + section {
+        opacity: 0.4;
       }
       .title {
         margin: 12px 0 8px;
@@ -223,6 +260,8 @@
         gap: 7px;
       }
       .bot {
+        position: relative;
+        align-self: start;
         --tone: var(--red);
         border: 1px solid var(--line);
         border-radius: var(--radius);
@@ -257,9 +296,6 @@
       .name {
         overflow-wrap: anywhere;
         font-weight: 600;
-      }
-      .location {
-        font-size: 11px;
       }
       .switch {
         flex: none;
@@ -300,13 +336,98 @@
           background: ButtonText;
         }
       }
-      .line {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+
+      .disclosure {
+        background: none;
+        border: 0;
+        padding: 0;
+        justify-content: flex-start;
+        gap: 9px;
+        text-align: left;
+        font: inherit;
+        white-space: normal;
       }
-      .line:not(:empty) {
-        margin-top: 3px;
+      .disclosure::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius);
+      }
+      .disclosure:hover:enabled {
+        filter: none;
+        color: var(--purple);
+      }
+      .disclosure > svg {
+        color: var(--muted);
+      }
+      .disclosure[aria-expanded='true'] > svg {
+        transform: rotate(90deg);
+      }
+      .location {
+        font-size: 11px;
+        display: block;
+        color: var(--muted);
+      }
+      .bot .switch,
+      .bot .play {
+        position: relative;
+      }
+      .line {
+        border-top: 1px solid var(--line);
+        margin-top: 9px;
+        padding-top: 9px;
+        overflow-wrap: anywhere;
+        line-height: 1.55;
+        font-size: 13px;
+      }
+      .speaking {
+        border-color: color-mix(in srgb, var(--purple) 60%, var(--line));
+        box-shadow: 0 0 8px color-mix(in srgb, var(--purple) 15%, transparent);
+        background: color-mix(in srgb, var(--purple) 4%, transparent);
+      }
+      .speaking .location {
+        color: var(--purple);
+        font-weight: 550;
+      }
+      .speaking .line {
+        color: var(--ink);
+      }
+      .unread {
+        color: var(--muted);
+      }
+      .unread::before {
+        content: '';
+        border-left: 2px solid var(--purple);
+        margin-left: -2px;
+      }
+      .speaking::before {
+        content: '';
+        position: absolute;
+        pointer-events: none;
+        width: 38px;
+        height: 5px;
+        background:
+          radial-gradient(circle at 35px center, #fff 1px, #a454ff 2px, transparent 3px),
+          linear-gradient(to right, transparent, #a454ff 95%, transparent) left center / 100% 2px
+            no-repeat;
+        filter: drop-shadow(0 0 3px #ab55ff);
+        offset-path: inset(0 round var(--radius)) border-box;
+        offset-anchor: 35px 50%;
+        animation: orbit 4s linear infinite;
+      }
+      @keyframes orbit {
+        to {
+          offset-distance: 100%;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .speaking::before {
+          animation: none;
+          offset-distance: 16%;
+        }
+        nav span {
+          transition: none !important;
+        }
       }
       .play,
       #refresh {
@@ -391,18 +512,87 @@
       .control label {
         min-width: 54px;
       }
+
+      .levels {
+        margin-block: 14px;
+        padding-block: 4px 12px;
+        border-block: 1px solid var(--line);
+      }
       input[type='range'] {
-        accent-color: var(--purple);
+        appearance: none;
+        height: 26px;
+        background: none;
         min-width: 40px;
+        margin: 0;
         flex: 1;
         cursor: pointer;
+        accent-color: var(--purple);
+      }
+      input[type='range']::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 99px;
+        background: linear-gradient(to right, var(--purple) var(--level), var(--line) var(--level));
+      }
+      input[type='range']::-webkit-slider-thumb {
+        appearance: none;
+        width: 15px;
+        height: 15px;
+        border: 2px solid var(--purple);
+        background: var(--orca-background, #fff);
+        border-radius: 50%;
+        box-shadow: 0 1px 3px #0003;
+        margin-top: -4.5px;
+      }
+      input[type='range']:active::-webkit-slider-thumb {
+        box-shadow: 0 0 0 5px color-mix(in srgb, var(--purple) 16%, transparent);
       }
       output {
         color: var(--purple);
-        text-align: right;
-        width: 44px;
+        background: color-mix(in srgb, var(--purple) 10%, transparent);
+        border-radius: 99px;
+        text-align: center;
+        width: 48px;
+        padding: 3px 0;
+        font-size: 12px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
+      }
+      #pauses {
+        padding: 3px;
+        gap: 2px;
+        border-radius: var(--radius);
+        background: var(--surface);
+      }
+      #pauses button {
+        flex: 1;
+        min-height: 27px;
+        padding: 3px;
+        border-color: transparent;
+        color: var(--muted);
+        background: none;
+      }
+      #pauses button[aria-pressed='true'] {
+        color: var(--ink);
+        background: var(--orca-background);
+        box-shadow: 0 1px 3px #0002;
+        border-color: var(--line);
+      }
+      @media (forced-colors: active) {
+        input[type='range'],
+        input[type='range']::-webkit-slider-thumb {
+          appearance: auto;
+        }
+        #pauses button[aria-pressed='true'] {
+          border-color: Highlight;
+        }
+      }
+      @container (max-width:295px) {
+        .control {
+          flex-wrap: wrap;
+        }
+        .control label {
+          width: 100%;
+        }
       }
       .hint {
         margin-top: 8px;
@@ -430,157 +620,177 @@
           <p id="detail"></p>
         </div>
         <div class="row end">
-          <button id="skip" disabled><i data-icon="skip"></i>Skip</button
-          ><button id="mute" disabled>Mute all</button>
+          <button id="skip" title="Skip (⌥⇧⌘K)" aria-keyshortcuts="Alt+Shift+Meta+K" disabled>
+            <i data-icon="skip"></i>Skip</button
+          ><button
+            id="mute"
+            title="Mute or unmute (⌥⇧⌘M)"
+            aria-keyshortcuts="Alt+Shift+Meta+M"
+            disabled
+          >
+            Mute all
+          </button>
         </div>
       </header>
       <p id="notice" role="status"></p>
       <p id="error" role="alert"></p>
       <p id="warning" role="status"></p>
       <p id="sending"></p>
-      <nav aria-label="Voice settings">
-        <button
-          id="show-voice"
-          aria-controls="voice"
-          aria-expanded="false"
-          aria-label="Engine"
-          title="Engine"
-        >
-          <i data-icon="mic"></i><span>Engine</span>
-        </button>
-        <button
-          id="show-alerts"
-          aria-controls="alerts"
-          aria-expanded="false"
-          aria-label="Alerts"
-          title="Alerts"
-        >
-          <i data-icon="bell"></i><span>Alerts</span>
-        </button>
-        <button
-          id="show-away"
-          aria-controls="away"
-          aria-expanded="false"
-          aria-label="While you're away"
-          title="While you're away"
-        >
-          <i data-icon="moon"></i><span>While you're away</span>
-        </button>
-      </nav>
-      <section class="settings" id="voice" aria-labelledby="show-voice" hidden>
-        <div class="row">
-          <label for="engine">Engine</label>
-          <select id="engine">
-            <option value="kokoro">Kokoro-82M · Recommended</option>
-            <option value="mac">macOS · System voices</option>
-            <option value="piper">Piper · Local</option>
-            <option value="eleven">ElevenLabs · Cloud</option>
-          </select>
-        </div>
-        <p id="engine-note"></p>
-        <div id="cloud" hidden>
-          <p id="cloud-note">
-            <strong>Text is sent to ElevenLabs</strong> when enabled, including previews and bot names.
-            Usage may cost credits.
-          </p>
-          <div class="row" id="connect-row">
-            <input
-              id="key"
-              type="password"
-              aria-label="ElevenLabs API key"
-              placeholder="ElevenLabs API key"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <button id="connect">Save key</button>
+      <details id="skips" hidden>
+        <summary></summary>
+        <ol></ol>
+      </details>
+      <div class="toolbar">
+        <nav aria-label="Voice settings">
+          <button
+            id="show-voice"
+            aria-controls="voice"
+            aria-expanded="false"
+            aria-label="Engine"
+            title="Engine"
+          >
+            <i data-icon="mic"></i><span>Engine</span>
+          </button>
+          <button
+            id="show-alerts"
+            aria-controls="alerts"
+            aria-expanded="false"
+            aria-label="Alerts"
+            title="Alerts"
+          >
+            <i data-icon="bell"></i><span>Alerts</span>
+          </button>
+          <button
+            id="show-away"
+            aria-controls="away"
+            aria-expanded="false"
+            aria-label="While you're away"
+            title="While you're away"
+          >
+            <i data-icon="moon"></i><span>While you're away</span>
+          </button>
+        </nav>
+        <section class="settings" id="voice" aria-labelledby="show-voice" hidden>
+          <div class="row">
+            <label for="engine">Engine</label>
+            <select id="engine">
+              <option value="kokoro">Kokoro-82M · Recommended</option>
+              <option value="mac">macOS · System voices</option>
+              <option value="piper">Piper · Local</option>
+              <option value="eleven">ElevenLabs · Cloud</option>
+            </select>
           </div>
-          <p class="hint" id="connection" role="status"></p>
-          <div class="row wrap">
-            <button id="reload">Refresh voices</button>
-            <button id="forget">Remove key</button>
-            <button id="use">Enable ElevenLabs</button>
-          </div>
-        </div>
-        <div class="voices" id="voices">
-          <div class="voice">
-            <label for="en">English</label>
-            <div class="row">
-              <select id="en">
-                <option value="en_US-ljspeech-high">US · LJ Speech · High</option>
-                <option value="en_GB-cori-high">UK · Cori · High</option>
-                <option value="en_US-kristin-medium">US · Kristin · Medium</option>
-                <option value="en_US-ljspeech-medium">US · LJ Speech · Medium</option></select
-              ><button
-                id="preview-en"
-                class="play"
-                title="Play a test"
-                aria-label="Play a test"
-                aria-description="English voice"
-              >
-                <i data-icon="play"></i>
-              </button>
+          <p id="engine-note"></p>
+          <div id="cloud" hidden>
+            <p id="cloud-note">
+              <strong>Text is sent to ElevenLabs</strong> when enabled, including previews and bot
+              names. Usage may cost credits.
+            </p>
+            <div class="row" id="connect-row">
+              <input
+                id="key"
+                type="password"
+                aria-label="ElevenLabs API key"
+                placeholder="ElevenLabs API key"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button id="connect">Save key</button>
+            </div>
+            <p class="hint" id="connection" role="status"></p>
+            <div class="row wrap">
+              <button id="reload">Refresh voices</button>
+              <button id="forget">Remove key</button>
+              <button id="use">Enable ElevenLabs</button>
             </div>
           </div>
-          <div class="voice">
-            <label for="es">Spanish</label>
-            <div class="row">
-              <select id="es">
-                <option value="es_ES-davefx-medium">Spain · DaveFX · Medium</option>
-                <option value="es_MX-ald-medium">Mexico · ALD · Medium</option></select
-              ><button
-                id="preview-es"
-                class="play"
-                title="Play a test"
-                aria-label="Play a test"
-                aria-description="Spanish voice"
-              >
-                <i data-icon="play"></i>
-              </button>
+          <div class="voices" id="voices">
+            <div class="voice">
+              <label for="en">English</label>
+              <div class="row">
+                <select id="en">
+                  <option value="en_US-ljspeech-high">US · LJ Speech · High</option>
+                  <option value="en_GB-cori-high">UK · Cori · High</option>
+                  <option value="en_US-kristin-medium">US · Kristin · Medium</option>
+                  <option value="en_US-ljspeech-medium">US · LJ Speech · Medium</option></select
+                ><button
+                  id="preview-en"
+                  class="play"
+                  title="Play a test"
+                  aria-label="Play a test"
+                  aria-description="English voice"
+                >
+                  <i data-icon="play"></i>
+                </button>
+              </div>
+            </div>
+            <div class="voice">
+              <label for="es">Spanish</label>
+              <div class="row">
+                <select id="es">
+                  <option value="es_ES-davefx-medium">Spain · DaveFX · Medium</option>
+                  <option value="es_MX-ald-medium">Mexico · ALD · Medium</option></select
+                ><button
+                  id="preview-es"
+                  class="play"
+                  title="Play a test"
+                  aria-label="Play a test"
+                  aria-description="Spanish voice"
+                >
+                  <i data-icon="play"></i>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="control">
-          <label for="speed">Speed</label
-          ><input id="speed" type="range" min="60" max="160" step="5" /><output for="speed"></output>
-        </div>
-        <div class="control">
-          <label for="pauses">Pauses</label>
-          <select id="pauses">
-            <option value="short">Short</option>
-            <option value="natural">Natural</option>
-            <option value="long">Long</option>
-          </select>
-        </div>
-        <div class="control">
-          <label for="volume">Volume</label
-          ><input id="volume" type="range" min="0" max="100" step="5" /><output for="volume"></output>
-        </div>
-      </section>
+          <div class="levels">
+            <div class="control">
+              <label for="speed">Speed</label
+              ><input id="speed" type="range" min="60" max="160" step="5" /><output
+                for="speed"
+              ></output>
+            </div>
+            <div class="control">
+              <label for="volume">Volume</label
+              ><input id="volume" type="range" min="0" max="100" step="1" /><output
+                for="volume"
+              ></output>
+            </div>
+          </div>
+          <div class="control">
+            <label id="pause-label">Pauses</label>
+            <div class="row grow" id="pauses" role="group" aria-labelledby="pause-label">
+              <button value="short">Short</button>
+              <button value="natural">Natural</button>
+              <button value="long">Long</button>
+            </div>
+          </div>
+        </section>
 
-      <section class="settings" id="alerts" aria-labelledby="show-alerts" hidden>
-        <div class="row">
-          <strong class="grow" id="read-label">Read full replies</strong
-          ><button class="switch" role="switch" id="read" aria-labelledby="read-label"></button>
-        </div>
-        <p class="hint">Turn off for short alerts only. Avoid sensitive chats.</p>
-        <div class="row hint">
-          <strong class="grow" id="mail-label">Agent mail replies</strong
-          ><button class="switch" role="switch" id="mail" aria-labelledby="mail-label"></button>
-        </div>
-        <p class="hint">Include bot replies to other agents.</p>
-      </section>
-      <section class="settings" id="away" aria-labelledby="show-away" hidden>
-        <div class="row wrap">
-          <label for="idle">Silence after</label
-          ><select id="idle">
-            <option value="30">30 seconds</option>
-            <option value="60">1 minute</option>
-            <option value="300">5 minutes</option>
-            <option value="900">15 minutes</option>
-          </select>
-        </div>
-        <p class="hint">Always silent when locked. Missed replies stay silent.</p>
-      </section>
+        <section class="settings" id="alerts" aria-labelledby="show-alerts" hidden>
+          <div class="row">
+            <strong class="grow" id="read-label">Read full replies</strong
+            ><button class="switch" role="switch" id="read" aria-labelledby="read-label"></button>
+          </div>
+          <p class="hint">Turn off for short alerts only. Avoid sensitive chats.</p>
+          <div class="row hint">
+            <strong class="grow" id="mail-label">Agent mail replies</strong
+            ><button class="switch" role="switch" id="mail" aria-labelledby="mail-label"></button>
+          </div>
+          <p class="hint">Include bot replies to other agents.</p>
+        </section>
+        <section class="settings" id="away" aria-labelledby="show-away" hidden>
+          <div class="row wrap">
+            <label for="idle">Silence after</label
+            ><select id="idle">
+              <option value="30">30 seconds</option>
+              <option value="60">1 minute</option>
+              <option value="300">5 minutes</option>
+              <option value="900">15 minutes</option>
+            </select>
+          </div>
+          <p class="hint">Always silent when locked. Missed replies stay silent.</p>
+        </section>
+      </div>
       <section aria-labelledby="bots-heading">
         <div class="row title">
           <h2 id="bots-heading">Bots</h2>
@@ -593,17 +803,22 @@
         <p class="hint">Turn on a bot to hear its Home and open chats.</p>
       </section>
       <template id="bot">
-        <article class="row bot">
-          <div class="portrait" data-icon="bot" aria-hidden="true"></div>
-          <div class="grow">
-            <div class="name"></div>
-            <p class="location"></p>
-            <p class="line"></p>
+        <article class="bot">
+          <div class="row">
+            <button class="grow disclosure" aria-expanded="false">
+              <span class="portrait" data-icon="bot" aria-hidden="true"></span>
+              <span class="grow">
+                <span class="name"></span>
+                <span class="location"></span>
+              </span>
+              <i data-icon="chevron"></i>
+            </button>
+            <button class="play" title="Play a test" aria-label="Play a test">
+              <i data-icon="play"></i>
+            </button>
+            <button class="switch" role="switch" aria-checked="false"></button>
           </div>
-          <button class="play" title="Play a test" aria-label="Play a test">
-            <i data-icon="play"></i>
-          </button>
-          <button class="switch" role="switch" aria-checked="false"></button>
+          <p class="line" hidden></p>
         </article>
       </template>
     </main>

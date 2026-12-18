@@ -5,6 +5,12 @@ import type { Audio } from './mac'
 
 export type Clip = { audio: Audio; text: string; pause?: number }
 type Timing = Pick<Options, 'speed' | 'pauses' | 'volume'>
+// A quadratic fader gives fine control at low levels and true silence at zero.
+export function gain(volume: number) {
+  return (Math.max(0, Math.min(100, volume)) / 100) ** 2
+}
+
+type Progress = (text: string, fraction: number) => void
 export function pauseMs(base: number, options: Timing) {
   const scale = { short: 0.6, natural: 1, long: 1.6 }[options.pauses]
   return Math.round((base * scale * 100) / options.speed)
@@ -35,17 +41,16 @@ export async function* frames(source: AsyncIterable<Clip>, options: Timing) {
     for (let i = 0; i < pcm.length; i++) {
       const pos = left + i * ratio
       const j = Math.floor(pos)
-      const sample = samples[j] + ((samples[j + 1] ?? samples[j]) - samples[j]) * (pos - j)
-      pcm[i] = sample * (options.volume / 100)
+      pcm[i] = samples[j] + ((samples[j + 1] ?? samples[j]) - samples[j]) * (pos - j)
     }
-    yield { pcm, wait, text }
+    if (pcm.length) yield { pcm, wait, text, partial: pause === 0 }
     continuation = pause === 0
     gap = pauseMs(pause ?? 0, options) - ((right - end) * 1000) / sampleRate
   }
 }
 
 // Static JavaScript for Automation. Only framed Float32 audio and numeric
-// lengths cross stdin. Schedule against the device clock, not a JS timer.
+// controls cross stdin. Schedule against the device clock, not a JS timer.
 // Pass a native null completion pointer. JXA otherwise bridges even null
 // to a JavaScript block, which cannot run safely on the audio thread.
 const player = `
@@ -61,21 +66,32 @@ engine.prepare
 if (!engine.startAndReturnError(null)) throw Error('Audio unavailable')
 const input = $.NSFileHandle.fileHandleWithStandardInput
 const output = $.NSFileHandle.fileHandleWithStandardOutput
-const ack = $('1').dataUsingEncoding($.NSUTF8StringEncoding)
+function notify(code) {
+  output.writeData($(String.fromCharCode(code)).dataUsingEncoding($.NSUTF8StringEncoding))
+}
 const pending = []
 let end = 0
 function clock() {
   const time = node.lastRenderTime
   return time && time.isSampleTimeValid ? Number(node.playerTimeForNodeTime(time).sampleTime) : 0
 }
-function complete() {
-  const until = pending.shift() + Math.ceil(node.outputPresentationLatency * 24000)
-  const deadline = Date.now() + 120000
-  while (clock() < until) {
-    if (!engine.isRunning || Date.now() > deadline) throw Error('Audio stopped')
-    $.NSThread.sleepForTimeInterval(0.01)
+function tick() {
+  if (!pending.length) return
+  if (!engine.isRunning) throw Error('Audio stopped')
+  const now = clock() - Math.ceil(node.outputPresentationLatency * 24000)
+  while (pending.length && now >= pending[0].end) {
+    pending.shift()
+    notify(1)
   }
-  output.writeData(ack)
+  const clip = pending[0]
+  if (!clip) return
+  if (Date.now() > clip.deadline) throw Error('Audio stalled')
+  if (now < clip.start) return
+  const percent = Math.floor(100 * (now - clip.start) / (clip.end - clip.start))
+  if (clip.percent !== percent) {
+    notify(2 + percent)
+    clip.percent = percent
+  }
 }
 function read(size) {
   const data = $.NSMutableData.dataWithCapacity(size)
@@ -92,6 +108,11 @@ while (true) {
   const fields = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(header, $.NSUTF8StringEncoding))
   const length = parseInt(fields.slice(0, 8), 16)
   const gap = parseInt(fields.slice(8), 16)
+  if (!length) {
+    node.volume = gap / 1000000
+    tick()
+    continue
+  }
   const data = read(length * 4)
   if (Number(data.length) !== length * 4) throw Error('Incomplete audio')
   const buffer = $.AVAudioPCMBuffer.alloc.initWithPCMFormatFrameCapacity(format, length)
@@ -104,10 +125,10 @@ while (true) {
   $.objc_msgSend(node, schedule, buffer, at, 0, null)
   if (!end) node.play
   end = start + length
-  pending.push(end)
-  if (pending.length >= 3) complete()
+  pending.push({start, end, deadline: Date.now() + 120000 + (end - clock()) / 24})
+  tick()
 }
-while (pending.length) complete()
+
 node.stop
 engine.stop
 `
@@ -116,7 +137,8 @@ export async function play(
   source: AsyncIterable<Clip>,
   options: Timing,
   signal: AbortSignal,
-  done: (text: string) => void
+  done: (text: string) => void,
+  progress?: Progress
 ) {
   signal.throwIfAborted()
   const child = spawn('/usr/bin/osascript', ['-l', 'JavaScript', '-e', player], {
@@ -124,7 +146,7 @@ export async function play(
     signal,
     killSignal: 'SIGKILL'
   })
-  return pump(child, source, options, signal, done)
+  return pump(child, source, options, signal, done, progress)
 }
 
 export async function pump(
@@ -132,18 +154,28 @@ export async function pump(
   source: AsyncIterable<Clip>,
   options: Timing,
   signal: AbortSignal,
-  done: (text: string) => void
+  done: (text: string) => void,
+  progress?: Progress
 ) {
-  const pending: string[] = []
+  const pending: { text: string; from: number; to: number; partial: boolean }[] = []
+  let continuation: { text: string; fraction: number } | undefined
   let wake: (() => void) | undefined
   let closed = false
   child.stdin.on('error', () => child.kill('SIGKILL'))
+  // One byte per device event. 1 completes the front clip, 2–101
+  // encode its progress from 0 to 99 percent. Events can arrive together.
   child.stdout.on('data', (acks: Buffer) => {
     for (let i = 0; i < acks.length && pending.length; i++) {
-      const text = pending.shift()!
-      if (!signal.aborted) done(text)
+      const clip = pending[0]
+      if (acks[i] === 1) {
+        pending.shift()
+        if (!signal.aborted) done(clip.partial ? '' : clip.text)
+        wake?.()
+      } else if (!signal.aborted) {
+        const fraction = (acks[i] - 2) / 100
+        progress?.(clip.text, clip.from + fraction * (clip.to - clip.from))
+      }
     }
-    wake?.()
   })
   const exit = new Promise<boolean>((resolve) => {
     child.on('error', () => {
@@ -158,28 +190,49 @@ export async function pump(
     })
   })
   const hex = (n: number) => n.toString(16).padStart(8, '0')
+  // A zero-length header wakes the player even while synthesis is
+  // blocked or all audio is queued. Control and PCM share a single pipe.
+  function tick() {
+    if (!closed && !signal.aborted && !child.stdin.writableNeedDrain)
+      child.stdin.write(hex(0) + hex(Math.round(gain(options.volume) * 1e6)))
+  }
+  const timer = setInterval(() => {
+    if (pending.length) tick()
+  }, 40)
+  async function waitForRoom(limit: number) {
+    while (pending.length >= limit && !closed) {
+      await new Promise<void>((resolve) => {
+        wake = resolve
+      })
+      wake = undefined
+    }
+    signal.throwIfAborted()
+    if (closed) throw Error('Audio output failed')
+  }
   try {
-    for await (const { pcm, wait, text } of frames(source, options)) {
+    for await (const { pcm, wait, text, partial } of frames(source, options)) {
       signal.throwIfAborted()
       if (closed) throw Error('Audio output failed')
-      pending.push(text)
+      // The first streamed second arrives before the full duration is
+      // known. Estimate 14 characters per second for that short lead-in,
+      // leaving at least half the text for the remaining audio.
+      const from = continuation?.text === text ? continuation.fraction : 0
+      const to = partial ? Math.min(0.5, ((pcm.length / 24000) * 14) / text.length) : 1
+      continuation = partial ? { text, fraction: to } : undefined
+      if (!pending.length) tick()
+      pending.push({ text, from, to, partial })
       child.stdin.write(hex(pcm.length) + hex(wait))
       child.stdin.write(Buffer.from(pcm.buffer))
       // At most three scheduled segments. The player acknowledges each
       // only once the output device has passed its last frame.
-      if (pending.length >= 3) {
-        await new Promise<void>((resolve) => {
-          wake = resolve
-        })
-        wake = undefined
-        signal.throwIfAborted()
-        if (closed) throw Error('Audio output failed')
-      }
+      await waitForRoom(3)
     }
-    signal.throwIfAborted()
+    await waitForRoom(1)
+    clearInterval(timer)
     child.stdin.end()
     if (!(await exit) || pending.length) throw Error('Audio output failed')
   } finally {
+    clearInterval(timer)
     if (!closed) child.kill('SIGKILL')
   }
 }

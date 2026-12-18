@@ -25,8 +25,8 @@ it automatically.
 
    ```sh
    git switch main && git pull
-   git tag -a v0.4.1 -m v0.4.1
-   git push origin v0.4.1
+   git tag -a v0.5.0 -m v0.5.0
+   git push origin v0.5.0
    ```
 
 7. **Check the listing.** Within about an hour the plugin directory picks up the tag. Its status,
@@ -61,3 +61,13 @@ catalog would use for the current commit.
 - **Private vulnerability reporting:** turn it on under Settings → Security once the repository
   is public (`gh api -X PUT repos/wizhelp/orca-voice/private-vulnerability-reporting`);
   [SECURITY.md](../SECURITY.md) links to it.
+
+## Background playback check
+
+1. Enable a sample bot and a local voice, leave Voice unmuted, then close the sidebar.
+2. Quit and reopen Orca. Keep the sidebar closed, stay at the unlocked Mac, and let Voice
+   take its first snapshot. Check that the plugin is running with `orca plugin list`.
+3. Ask the sample bot for a new reply. Confirm it plays once, then try a new alert.
+   No earlier history should play. Repeat after leaving the panel closed for several minutes.
+4. To check a cold activation without quitting, disable and re-enable the plugin. The CLI's
+   `plugin restart` stops a worker until its next trigger and does not simulate app startup.
