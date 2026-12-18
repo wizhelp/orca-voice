@@ -126,7 +126,9 @@ Open **Alerts** in the panel:
 
 - **Read full replies** (on by default). Off: Voice only says who replied or who needs you, for
   example "Builder replied." or "Builder needs your input."
-- **Agent mail replies** (off by default). On: also read a bot's final replies to other agents.
+- Enable **Agent mail replies** (off by default) to include replies to other agents. When a worker
+  finishes, a coordinator may post its final answer for you. Voice reads that answer if the
+  bot’s chat preview matches the finished reply. It never reads the worker notification itself.
 
 Voice announces:
 
@@ -140,12 +142,18 @@ Voice announces:
 
 **While you're away** sets how long you can be idle before Voice goes quiet: 30 seconds, 1, 5
 (default) or 15 minutes. Voice is always silent while the Mac is locked or another user is at the
-screen. It checks before queueing, before playing and about every second while speaking. Anything
+screen. It checks at detection, before playback and about every second while speaking. Anything
 that arrives while you are away is dropped, not saved for later, so you never come back to a
 backlog.
 
-Up to eight alerts wait in line; a newer alert from the same chat replaces an older one, and an
-alert that has waited more than 90 seconds is dropped.
+Voice plays announcements in the order it detects them. An alert and the reply that follows
+get separate places in line, even in the same chat. **Skip** stops just the active announcement.
+An announcement expires if it is more than 90 seconds old before playback begins. Once it
+starts, its length is unrestricted.
+
+The panel shows the latest skip reason. Expand it to see the last ten. The plugin log records
+detection, queueing, playback, retries and skips with a reason. The queue uses temporary
+sequence numbers so you can follow an event without exposing bot names, chat IDs or text.
 
 ## Controls
 

@@ -24,6 +24,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
   active and queued audio on a perceptual curve. Speed changes apply from the next synthesis.
 - Document startup with the sidebar closed and check that saved bots start without a panel.
 
+### Fixed
+
+- Read a coordinator’s confirmed chat answer after a worker finishes, even when an item alert
+  arrives first. Ordinary agent mail remains opt-in.
+- Keep alerts and replies in arrival order, retry delayed history and continue after Skip or
+  a playback failure. Show recent skip reasons in the panel and trace decisions without chat text.
 
 ## [0.4.1] - 2026-12-18
 

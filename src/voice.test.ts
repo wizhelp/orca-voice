@@ -100,15 +100,17 @@ test('idle, unknown, locked and another console user all fail closed', () => {
   assert(!inUse(root, '', 42, 5))
   assert(!inUse('', hid, 42, 5))
 })
-test('queue serializes jobs, coalesces pending duplicates and skips stale alerts', async () => {
+test('queue serializes jobs, preserves repeated jobs and skips stale alerts', async () => {
   let now = 1
   const order: string[] = []
   const q = new Queue(
-    () => order.push('error'),
+    ({ reason }) => {
+      if (reason === 'playback') order.push('error')
+    },
     () => now
   )
   q.add({
-    key: 'active',
+    kind: 'item',
     at: 1,
     run: (signal) =>
       new Promise<void>((resolve) => {
@@ -121,7 +123,8 @@ test('queue serializes jobs, coalesces pending duplicates and skips stale alerts
   })
   const add = (key: string, name: string) =>
     q.add({
-      key,
+      botId: key,
+      kind: 'reply',
       at: now,
       async run() {
         order.push(name)
@@ -135,14 +138,17 @@ test('queue serializes jobs, coalesces pending duplicates and skips stale alerts
   assert.deepEqual(order, ['start'])
   q.skip()
   await new Promise((resolve) => setTimeout(resolve, 10))
-  assert.deepEqual(order, ['start', 'stop', 'second', 'last'])
+  assert.deepEqual(order, ['start', 'stop', 'first', 'second', 'last'])
 })
 
 test('turning a bot off drops its pending alerts and stops its current one', async () => {
   const order: string[] = []
-  const q = new Queue(() => order.push('error'))
+  const q = new Queue(({ reason }) => {
+    if (reason === 'playback') order.push('error')
+  })
   const job = (key: string, wait = false) => ({
-    key,
+    botId: key.split(':')[0],
+    kind: 'item' as const,
     at: Date.now(),
     run: (signal: AbortSignal) =>
       new Promise<void>((resolve) => {
@@ -157,7 +163,7 @@ test('turning a bot off drops its pending alerts and stops its current one', asy
   q.add(job('bot-a:chat-1', true))
   q.add(job('bot-a:chat-2'))
   q.add(job('bot-b:chat-3'))
-  q.cancel('bot-a:')
+  q.cancel('disabled', 'bot-a')
   await new Promise((resolve) => setTimeout(resolve, 10))
   assert.deepEqual(order, ['bot-a:chat-1', 'stop bot-a:chat-1', 'bot-b:chat-3'])
 })
@@ -538,4 +544,230 @@ test('a saved bot starts monitoring and playing on activation without a panel re
   } finally {
     await live.deactivate()
   }
+})
+
+const completion = '──── From: Sample (worker_done) ────\nWorker report for the coordinator.'
+const reply = 'All checks passed.\n\n## Next steps\n- Review the release notes.\n- Try the preview.'
+
+test('only an indexed final answer after worker completion bypasses the agent mail filter', () => {
+  const turn = (prompt: string, preview = 'All checks passed.') =>
+    answerText(
+      { ...chat, lastAsked: prompt, lastSaid: preview },
+      {
+        ...answer,
+        entries: [
+          { kind: 'message', role: 'user', text: prompt },
+          { kind: 'message', role: 'assistant', text: reply }
+        ]
+      }
+    )
+  assert.equal(turn(completion), reply)
+  assert.equal(turn(completion, 'Previous preview'), '')
+  assert.equal(turn(completion, ''), '')
+  assert.equal(turn(completion.replace('worker_done', 'status')), '')
+  assert.equal(turn(completion.replace('worker_done', 'question') + '\n' + completion), '')
+})
+
+test('an alert does not consume delayed full history, even after a short fallback', async () => {
+  let available = false
+  const fixture = pairedHistory(() => (available ? answer : { ...answer, entries: [] }))
+  await fixture.poll()
+  fixture.change('Ready')
+  for (let i = 0; i < 4; i++) await fixture.poll()
+  available = true
+  await fixture.poll()
+  await fixture.poll()
+  assert.deepEqual(
+    fixture.notices.map((n) => n.text),
+    ['', answer.entries[2].text]
+  )
+})
+
+test('retry a changed preview when history still repeats the previous completed turn', async () => {
+  let latest = answer
+  const fixture = pairedHistory(() => latest)
+  await fixture.poll()
+  fixture.change('Ready')
+  await fixture.poll()
+  fixture.change('Next.')
+  await fixture.poll()
+  latest = { ...answer, entries: [answer.entries[0], { ...answer.entries[2], text: 'Next.' }] }
+  await fixture.poll()
+  await fixture.poll()
+  assert.deepEqual(
+    fixture.notices.map((n) => n.text),
+    [answer.entries[2].text, 'Next.']
+  )
+})
+
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+// Exercise the real polling, worker and FIFO together. Keep the first
+// announcement in flight until every later event has crossed the bridge.
+async function announcements(order: 'same' | 'consecutive' | 'reverse', interrupt?: 'skip' | 'error') {
+  const events: string[][] = []
+  const observed = { ...chat, lastAsked: completion, lastSaid: 'Older' }
+  let item = false
+  let complete = false
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const read: Read = async (_, command, method) => {
+    if (method === 'list') return { bots: [{ ...bot, chats: { home: true } }] }
+    if (method === 'item')
+      return {
+        botId: id,
+        items: item ? [{ uid: 'notice', owner: { botId: id }, updatedAt: Date.now() }] : []
+      }
+    if (method === 'chats') return { bot: bot.name, chats: [observed] }
+    if (method === 'show')
+      return { places: [{ kind: 'chat', orcaSessionId: session, state: 'working' }] }
+    return {
+      ...answer,
+      state: complete ? 'done' : 'working',
+      entries: [
+        { kind: 'message', role: 'user', text: completion },
+        { kind: 'message', role: 'assistant', text: reply }
+      ]
+    }
+  }
+  const live = await mountWorker(
+    {
+      default: (orca: OrcaWorkerApi) =>
+        worker.start(
+          orca,
+          {
+            present: async () => true,
+            play: async (source, _settings, signal, done) => {
+              const clips: string[] = []
+              events.push(clips)
+              for await (const part of source) {
+                clips.push(part.text)
+                if (events.length === 1) {
+                  signal.addEventListener('abort', release, { once: true })
+                  await hold
+                  signal.throwIfAborted()
+                  if (interrupt === 'error') throw Error('private device failure')
+                }
+                done(part.text)
+              }
+            }
+          },
+          read,
+          async function* (parts) {
+            for (const part of parts)
+              yield { ...part, audio: { sampleRate: 24000, samples: new Float32Array(2) } }
+          }
+        ),
+      deactivate: worker.deactivate
+    },
+    { host: mockHost({ storage: { options: { bots: [bot], readReplies: true, mail: false } } }) }
+  )
+  async function poll() {
+    await live.request('voice.action', { type: 'update', values: { idle: 300 } })
+    await settle()
+  }
+  try {
+    await settle()
+    observed.lastActivityAt = Date.now()
+    observed.lastSaid = 'All checks passed.'
+    item = order !== 'reverse'
+    complete = order !== 'consecutive'
+    await poll()
+    assert.equal(events.length, 1)
+    item = complete = true
+    await poll()
+    assert.equal(events.length, 1)
+    if (interrupt === 'skip') await live.command('voice.skip')
+    release()
+    await settle()
+    await poll()
+    const alert = ['Builder has an item that needs you.']
+    const full = [...announcement('Builder', 'done', reply)].map((part) => part.text)
+    assert.deepEqual(events, order === 'reverse' ? [full, alert] : [alert, full])
+    const trace = live.logs.filter((line) => line.startsWith('{')).map((line) => JSON.parse(line))
+    assert.deepEqual(
+      trace.filter((e) => e.stage === 'started').map((e) => e.sequence),
+      [1, 2]
+    )
+    assert.equal(trace.at(-1).stage, 'finished')
+    const state = await live.request('voice.state')
+    assert.equal(state.active, '')
+    if (interrupt) {
+      assert.equal(
+        trace.find((e) => e.stage === 'skipped').reason,
+        interrupt === 'error' ? 'playback' : 'skip'
+      )
+      assert(state.skips?.[0].includes('item #1'))
+    } else assert.deepEqual(state.skips, [])
+    for (const secret of [bot.name, id, session, 'All checks', 'private device', 'Worker report'])
+      assert(!JSON.stringify(live.logs).includes(secret))
+  } finally {
+    release()
+    await live.deactivate()
+  }
+}
+
+test('same poll delivers the item then the full coordinator reply', () => announcements('same'))
+test('consecutive polls deliver the reply after an item even without another index change', () =>
+  announcements('consecutive'))
+test('a later item cannot replace or cancel the playing reply', () => announcements('reverse'))
+test('skip during an item releases the next reply', () => announcements('same', 'skip'))
+test('audio failure during an item releases the next reply and surfaces the reason', () =>
+  announcements('same', 'error'))
+
+test('interleaved bots keep arrival order beyond eight jobs even when presence resolves out of order', async () => {
+  let release!: (value: boolean) => void
+  const first = new Promise<boolean>((resolve) => {
+    release = resolve
+  })
+  let calls = 0
+  const order: number[] = []
+  const q = new Queue(
+    () => {},
+    Date.now,
+    async () => (++calls === 1 ? first : true)
+  )
+  for (let i = 0; i < 14; i++)
+    q.add({
+      kind: i % 3 === 0 ? 'item' : 'reply',
+      botId: i % 2 === 0 ? 'one' : 'two',
+      at: Date.now(),
+      async run() {
+        order.push(i)
+      }
+    })
+  await settle()
+  assert.equal(order.length, 0)
+  release(true)
+  await settle()
+  assert.deepEqual(
+    order,
+    Array.from({ length: 14 }, (_, i) => i)
+  )
+})
+
+test('stale and away events have an explicit reason and no playback', async () => {
+  const drops: string[] = []
+  let now = 1
+  const q = new Queue(
+    (event) => {
+      if (event.reason) drops.push(event.reason)
+    },
+    () => now,
+    async () => false
+  )
+  const job = {
+    kind: 'item' as const,
+    at: 1,
+    async run() {
+      throw Error('unexpected')
+    }
+  }
+  q.add(job)
+  await settle()
+  now += lifetime + 1
+  q.add(job)
+  assert.deepEqual(drops, ['away', 'expired'])
 })

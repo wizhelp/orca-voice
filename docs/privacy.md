@@ -30,6 +30,10 @@ the microphone.
 | Audio while it is spoken | In memory, streamed to the macOS player. Only the macOS voices write temporary audio files, in a private folder removed after use |
 | The current spoken segment and up to 120 characters of the last completed segment per enabled bot | In memory only, displayed only on expanded cards and cleared when you mute or switch the bot off |
 
+The panel keeps the last ten skip reasons in memory. Queue logs contain temporary event
+numbers, event kinds, stages and reason codes. They omit bot names, chat IDs, prompts,
+reply text and audio.
+
 Replies are not saved. A crash while using the macOS voices can leave a temporary audio file in
 the system temporary folder.
 

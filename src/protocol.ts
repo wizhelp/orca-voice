@@ -34,6 +34,7 @@ export type State = {
   active?: string
   reading?: { id: string; text: string; offset: number }
   warning?: string
+  skips?: string[]
 }
 export type Action =
   | { type: 'toggle'; id: string }

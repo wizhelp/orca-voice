@@ -45,7 +45,8 @@ for (const control of settings) {
   control.onclick = () => expand(control.id)
 }
 function closeOutside(event: Event) {
-  if (openTab && event.target instanceof Element && !event.target.closest('nav button, .settings')) expand()
+  if (openTab && event.target instanceof Element && !event.target.closest('nav button, .settings'))
+    expand()
 }
 document.addEventListener('click', closeOutside)
 document.addEventListener('focusin', closeOutside)
@@ -144,6 +145,19 @@ function draw(next: State) {
   el('status').textContent = info.title
   el('detail').textContent = info.detail
   el('notice').textContent = info.notice
+  const skips = state.skips ?? []
+  const details = el('skips')
+  details.hidden = !skips.length
+  if (skips.length && details.querySelector('summary')!.textContent !== skips[0]) {
+    details.querySelector('summary')!.textContent = skips[0]
+    details.querySelector('ol')!.replaceChildren(
+      ...skips.map((message) => {
+        const item = document.createElement('li')
+        item.textContent = message
+        return item
+      })
+    )
+  }
   el('sending').textContent = o.engine === 'eleven' ? 'Text is sent to ElevenLabs.' : ''
   document.querySelector('header')!.style.setProperty('--tone', 'var(--' + info.color + ')')
   button('skip').disabled = !state.active

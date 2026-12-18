@@ -160,6 +160,18 @@
       #error {
         color: var(--red);
       }
+      #skips {
+        font-size: 12px;
+        margin-top: 6px;
+        color: var(--muted);
+      }
+      #skips summary {
+        cursor: pointer;
+      }
+      #skips ol {
+        padding-left: 20px;
+        margin: 6px 0;
+      }
       #sending {
         color: var(--gold);
       }
@@ -615,6 +627,10 @@
       <p id="error" role="alert"></p>
       <p id="warning" role="status"></p>
       <p id="sending"></p>
+      <details id="skips" hidden>
+        <summary></summary>
+        <ol></ol>
+      </details>
       <div class="toolbar">
         <nav aria-label="Voice settings">
           <button
