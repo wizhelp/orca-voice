@@ -8,6 +8,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-18
+
+### Changed
+
+- Name the plugin "Voice: Read Bot Replies Aloud" and describe it so people searching Orca's
+  plugin browser for voice, text to speech, TTS, read aloud, Kokoro, Piper or ElevenLabs find it.
+  The panel, status bar item and commands keep the name Voice.
+- Add a cover image and three captioned screenshots, with alt text, to the plugin listing, made
+  from sample bots. The icon moved to `docs/listing/icon.png`.
+- Rewrite the README for new users, and add guides to the engines and voices
+  ([docs/engines.md](docs/engines.md)), privacy ([docs/privacy.md](docs/privacy.md)) and releasing
+  ([docs/releasing.md](docs/releasing.md)).
+
+### Added
+
+- `node dev/harness/shoot.mjs` renders the real panel with sample bots in headless Chrome and
+  writes the listing images and the GitHub social preview.
+
 ## [0.4.0] - 2026-12-18
 
 ### Changed
@@ -72,7 +90,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 - Sidebar panel with mute, skip, bot switches, full replies or alerts only, voice choice, volume,
   speed and idle limit; palette commands to skip and mute; a status bar item to mute.
 
-[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/wizhelp/orca-voice/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/wizhelp/orca-voice/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wizhelp/orca-voice/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wizhelp/orca-voice/compare/v0.1.0...v0.2.0

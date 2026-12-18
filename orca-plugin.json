@@ -1,9 +1,10 @@
 {
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
   "manifestVersion": 2,
   "id": "voice",
-  "name": "Voice",
-  "version": "0.4.0",
-  "description": "Hear the Orca bots you choose read their replies aloud, and get a short spoken alert when one needs you. Local Kokoro, Piper and system voices on macOS, with optional ElevenLabs streaming.",
+  "name": "Voice: Read Bot Replies Aloud",
+  "version": "0.4.1",
+  "description": "Read aloud the replies of the Orca bots you choose, with natural text to speech (TTS) that runs offline on your Mac, and hear a short spoken alert when a bot needs you. Local voices from Kokoro, Piper or macOS; ElevenLabs streaming is optional, with your own key. Speaks English and Spanish.",
   "author": {
     "name": "wizhelp",
     "url": "https://github.com/wizhelp"
@@ -11,8 +12,31 @@
   "repository": "https://github.com/wizhelp/orca-voice",
   "homepage": "https://github.com/wizhelp/orca-voice",
   "license": "MIT",
-  "icon": "docs/icon.png",
-  "engines": { "orca": ">=1.4.274" },
+  "icon": "docs/listing/icon.png",
+  "cover": {
+    "path": "docs/listing/cover.png",
+    "alt": "Voice for Orca: sample bots, one reading its reply aloud, the Kokoro engine settings in the dark theme, and the bot list"
+  },
+  "screenshots": [
+    {
+      "path": "docs/listing/screenshot-1.png",
+      "alt": "Sample bots Builder and Release switched on, Builder reading its reply aloud; the bot list in the dark theme; the Alerts settings",
+      "caption": "Choose which bots read their replies aloud"
+    },
+    {
+      "path": "docs/listing/screenshot-2.png",
+      "alt": "Engine settings for Kokoro-82M, Piper in the dark theme and macOS system voices, each with English and Spanish voices, speed and volume",
+      "caption": "Offline voices: Kokoro, Piper or your Mac"
+    },
+    {
+      "path": "docs/listing/screenshot-3.png",
+      "alt": "ElevenLabs enabled with a notice that text is sent to it; Voice paused while you are away; everything muted with an Unmute button",
+      "caption": "Optional ElevenLabs, quiet when you are away"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.274"
+  },
   "execution": "trusted-worker",
   "pluginApi": 1,
   "main": "src/worker.ts",
@@ -21,7 +45,9 @@
       {
         "id": "voice",
         "title": "Voice",
-        "icon": { "path": "M3 9h4l5-4v14l-5-4H3z M16 9a5 5 0 0 1 0 6 M19 5a10 10 0 0 1 0 14" },
+        "icon": {
+          "path": "M3 9h4l5-4v14l-5-4H3z M16 9a5 5 0 0 1 0 6 M19 5a10 10 0 0 1 0 14"
+        },
         "entry": "src/panel.html",
         "ui": "html"
       }
@@ -36,9 +62,22 @@
       }
     ],
     "commands": [
-      { "id": "voice.skip", "title": "Voice: Skip the current announcement" },
-      { "id": "voice.mute", "title": "Voice: Mute or unmute" }
+      {
+        "id": "voice.skip",
+        "title": "Voice: Skip the current announcement"
+      },
+      {
+        "id": "voice.mute",
+        "title": "Voice: Mute or unmute"
+      }
     ]
   },
-  "capabilities": [{ "kind": "storage:own" }, { "kind": "secrets:own" }]
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "secrets:own"
+    }
+  ]
 }
