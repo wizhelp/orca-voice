@@ -44,10 +44,6 @@ export const voices = {
     model: [63221984, '6ca4b9bc22b3fa19792c212822186fa0f34cb73c1bdced6be83e4038aa946e10'],
     config: [6173, '94bd0137c7736b2b13ec5c04943e4a0a121b2793ad4bf20c64d625365839edc9']
   },
-  'es_MX-claude-high': {
-    model: [63122309, '3ef40a71ea63852cd8ab7e6fa7d2ecdcfa67a0b47c9c48e3f10e02ee02083ea0'],
-    config: [4963, '1afc81f703c0e4cb3b4d7c0dca096b8b54a98806807f0170cf5eb5557723c12d']
-  },
   'en_GB-cori-high': {
     model: [114219352, '470b4dd634c98f8a4850d7626ffc3dfc90774628eeef6605a6dd8f88f30a5903'],
     config: [4963, '9e7fb5b5671612c22f3c81cbe46c1ae87b031a4632bcb509e499dad6f1e2adec']

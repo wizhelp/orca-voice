@@ -143,7 +143,6 @@ first time you use it.
 | English (US) | Kristin | medium | 61 MB | Public domain (LibriVox) |
 | English (US) | LJ Speech | medium | 61 MB | Public domain |
 | Spanish (Spain), **default** | DaveFX | medium | 61 MB | CC0 |
-| Spanish (Mexico) | Claude | high | 61 MB | Apache-2.0 |
 | Spanish (Mexico) | ALD | medium | 61 MB | Unlicense |
 
 Voices whose model cards carry research-only or non-commercial terms (such as Lessac and Ryan)

@@ -253,7 +253,7 @@ test('off by default, per-bot selection and global mute persist without any agen
     if (method === 'item') return { botId: id, items: [] }
     return { bot: bot.name, chats: [] }
   }
-  const host = mockHost()
+  const host = mockHost({ storage: { options: { es: 'es_retired' } } })
   const main = {
     default: (orca: OrcaWorkerApi) =>
       worker.start(
@@ -270,6 +270,8 @@ test('off by default, per-bot selection and global mute persist without any agen
   }
   const live = await mountWorker(main, { host })
   assert.deepEqual((await live.request('voice.state')).options.bots, [])
+  assert.equal((await live.request('voice.state')).options.es, 'es_ES-davefx-medium')
+  assert.equal(Object.keys(voices).filter((v) => v.startsWith('es_')).length, 2)
   assert.deepEqual(await live.request('voice.bots'), [bot])
   const toggle = { type: 'toggle' as const, id }
   assert.deepEqual((await live.request('voice.action', toggle)).options.bots, [bot])

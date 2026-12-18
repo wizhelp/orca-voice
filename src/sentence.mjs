@@ -1,4 +1,3 @@
-// Adapted from an earlier MIT-licensed project. See THIRD_PARTY_NOTICES.md.
 const ABBREVIATIONS = new Set([
   // es
   "sr", "sra", "srta", "dr", "dra", "ud", "uds", "vd", "vds", "ej", "pág", "pag", "núm", "num", "aprox", "etc",

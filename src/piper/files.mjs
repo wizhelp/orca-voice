@@ -1,4 +1,3 @@
-// Adapted from an earlier MIT-licensed project. See THIRD_PARTY_NOTICES.md.
 import { join } from "node:path";
 
 /** Paths of a voice's files inside its folder (pure). */
@@ -8,7 +7,7 @@ export function voiceFiles(dir, id) {
 /**
  * tokens.txt of a Piper model: "<symbol> <id>" per line; the space symbol's line is "  3" (pure).
  * The ids are 0..n-1 but not necessarily in line order: several official sherpa-onnx archives (en_US-ljspeech,
- * it_IT-paola, es_MX-claude-high) list them in phoneme_id_map order, starting with the space line "  3".
+ * it_IT-paola) list them in phoneme_id_map order, starting with the space line "  3".
  * sherpa-onnx exits the process on a malformed token file, so it is checked before loading: every line must be
  * "<one symbol> <id>", and the ids must be exactly 0..n-1 (no gaps, no duplicates).
  * @returns {Map<string, number>} symbol -> id

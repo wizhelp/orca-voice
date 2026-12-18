@@ -42,7 +42,9 @@ function validate(input: Partial<Options>): Options {
 }
 
 export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
-  let options = validate(((await orca.storage.get('options')) ?? {}) as Partial<Options>)
+  const saved = ((await orca.storage.get('options')) ?? {}) as Partial<Options>
+  let options = validate(saved)
+  if (saved.es && saved.es !== options.es) await orca.storage.set('options', options)
   let status = 'Ready'
   const last = new Map<string, string>()
   let active = ''

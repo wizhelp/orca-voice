@@ -10,6 +10,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 
 ## [0.2.0] - 2026-12-18
 
+### Changed
+
+- The author's speech pipeline now uses the repository MIT licence under wizhelp. Removed the
+  separate attribution notice.
+- Retired the optional high-quality Mexican Spanish model. Existing selections migrate to
+  the default Spanish voice, DaveFX.
+
 ### Fixed
 
 - Track chat activity and completed turns even when previews are missing, stale or unchanged.
@@ -30,8 +37,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
   bot is off by default.
 - Short spoken alerts when a bot asks you something, is waiting or blocked, or has a new item that
   needs you.
-- Local text-to-speech with Piper voices run by sherpa-onnx in a separate Node process: four
-  English and three Spanish voices, downloaded on first use from pinned sources and checked
+- Local text-to-speech with Piper voices run by sherpa-onnx in a separate Node process, with
+  English and Spanish voices, downloaded on first use from pinned sources and checked
   against SHA-256 or SHA-512 hashes.
 - English and Spanish detection per sentence, each with its own voice.
 - Reading that skips code blocks, inline code, shell commands, paths, links, hashes and text that
