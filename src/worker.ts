@@ -1,13 +1,14 @@
 import { voices } from './piper/assets.mjs'
 import { Bots, replyIssues, type ReplyIssue, type Notice, type Read } from './bots'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { styles, defaults, type Bot, type Options, type Action } from './protocol'
+import { styles, defaults, type Bot, type Options, type Action, type State } from './protocol'
 import { platform, type Platform } from './mac'
 import { keepWarm, speech } from './engines'
 import { account, validVoice } from './cloud'
 import { installed } from './system'
 import { release } from './piper/index.mjs'
 import { speaker, announcement, type Sentence } from './text'
+import { caretOffset } from './display'
 import { lifetime, Queue } from './queue'
 
 let dispose = () => {}
@@ -63,9 +64,17 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read, syn
   let status = 'Ready'
   const last = new Map<string, string>()
   let active = ''
+  let reading: State['reading']
   let warning = ''
   const getKey = () => orca.secrets.get('elevenlabs')
-  const state = () => ({ warning, options, status, active, last: Object.fromEntries(last) })
+  const state = () => ({
+    warning,
+    options,
+    status,
+    active,
+    ...(reading ? { reading } : {}),
+    last: Object.fromEntries(last)
+  })
   function report(message: string) {
     status = message
     orca.panels.post('voice.changed', state())
@@ -149,7 +158,17 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read, syn
           checking = false
         })
     }, 1000)
-    const settings = options
+    // Keep the voice choice stable but read the latest gain at playback
+    // and speed at each new synthesis request.
+    const settings = {
+      ...options,
+      get volume() {
+        return options.volume
+      },
+      get speed() {
+        return options.speed
+      }
+    }
     async function* checked() {
       let started = false
       for await (const { audio, text, pause } of synthesize(
@@ -170,18 +189,37 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read, syn
         }
         if (!audible()) return
         started = true
-        if (status !== 'Speaking') report('Speaking')
         yield { audio, text, pause }
       }
     }
     try {
-      await mac.play(checked(), settings, combined, (text) => {
-        completed++
-        if (text && bot && options.bots.some((b) => b.id === bot.id)) {
-          last.set(bot.id, text.slice(0, 120))
+      await mac.play(
+        checked(),
+        settings,
+        combined,
+        (text) => {
+          completed++
+          if (text && bot && options.bots.some((b) => b.id === bot.id)) {
+            last.set(bot.id, text.slice(0, 120))
+          }
+          if (text) reading = undefined
+        },
+        (text, fraction) => {
+          const offset = caretOffset(text, fraction)
+          if (status === 'Speaking') {
+            if (!bot) return
+            if (reading?.text === text) {
+              if (reading.offset !== offset) {
+                reading = { ...reading, offset }
+                orca.panels.post('voice.cursor', { id: bot.id, offset })
+              }
+              return
+            }
+          }
+          if (bot) reading = { id: bot.id, text, offset }
           report('Speaking')
         }
-      })
+      )
       if (!combined.aborted && completed) {
         orca.log('Playback complete · ' + completed + ' segments')
         report('Finished')
@@ -191,6 +229,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read, syn
     } finally {
       controller.abort()
       clearInterval(timer)
+      reading = undefined
       active = ''
       if (mac === platform && (!options.bots.length || !audible())) release()
       report(status)
@@ -225,6 +264,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read, syn
 
   async function apply(action: Action) {
     if (action.type === 'skip') {
+      reading = undefined
       queue.skip()
       report('Stopped')
     }
@@ -252,6 +292,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read, syn
       })
     }
     if (action.type === 'toggle' || action.type === 'update') {
+      const wasAudible = audible()
       if (action.type === 'toggle') {
         const current = options.bots.filter((b) => b.id !== action.id)
         if (current.length === options.bots.length) {
@@ -260,6 +301,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read, syn
           current.push(selected)
         }
         last.delete(action.id)
+        if (reading?.id === action.id) reading = undefined
         queue.cancel(action.id + ':')
         options = { ...options, bots: current }
       } else {
@@ -279,11 +321,18 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read, syn
           (before.readReplies && !options.readReplies) ||
           (before.mail && !options.mail)
         ) {
+          reading = undefined
           last.clear()
           queue.cancel()
         }
       }
-      observe()
+      // Dragging a fader must not restart polling on each input event.
+      if (
+        action.type === 'toggle' ||
+        wasAudible !== audible() ||
+        Object.keys(action.values).some((key) => key !== 'volume' && key !== 'speed')
+      )
+        observe()
       await orca.storage.set('options', options)
       report(audible() ? (active ? status : 'Ready') : 'Muted')
     }
@@ -311,6 +360,15 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read, syn
   orca.commands.register('voice.skip', async () => (await action({ type: 'skip' })).status)
   orca.commands.register(
     'voice.mute',
-    async () => (await action({ type: 'update', values: { muted: !options.muted } })).status
+    async () =>
+      (
+        await action({
+          type: 'update',
+          values: {
+            muted: !options.muted && !!options.volume,
+            volume: options.volume || defaults.volume
+          }
+        })
+      ).status
   )
 }

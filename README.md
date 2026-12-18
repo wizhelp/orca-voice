@@ -26,10 +26,12 @@ unless you choose ElevenLabs.
   Replies that arrive while you are away are not read out later.
 - **Easy to stop.** Skip the current reply, or mute everything from the panel, the status bar or
   the command palette.
+- **Follow along.** A purple light follows the speaking card. Click the card or focus it and press
+  Enter or Space to show the current phrase. Repeat to hide it. With reduced motion the glow stays still.
 
 | | | |
 | --- | --- | --- |
-| ![Sample bots Builder and Release switched on, Builder reading its reply aloud; the bot list in the dark theme; the Alerts settings](docs/listing/screenshot-1.png) | ![Engine settings for Kokoro-82M, Piper in the dark theme and macOS system voices](docs/listing/screenshot-2.png) | ![ElevenLabs enabled with a notice that text is sent to it; Voice paused while you are away; everything muted](docs/listing/screenshot-3.png) |
+| ![Sample bots Builder and Release switched on, Builder reading its reply aloud; the same transcript in the dark theme; the Alerts settings](docs/listing/screenshot-1.png) | ![Engine settings for Kokoro-82M, Piper in the dark theme and macOS system voices](docs/listing/screenshot-2.png) | ![ElevenLabs enabled with a notice that text is sent to it; Voice paused while you are away; everything muted](docs/listing/screenshot-3.png) |
 | Choose which bots read their replies aloud | Offline voices: Kokoro, Piper or your Mac | Optional ElevenLabs, quiet when you are away |
 
 ## Quick start
@@ -62,6 +64,10 @@ You need a Mac with **Orca 1.4.274 or newer**. For the Kokoro and Piper voices y
 
 Prefer no downloads? Choose **macOS** as the engine and Voice uses your Mac's own voices straight
 away.
+
+Once you switch on a bot, you can close the Voice panel or the whole sidebar. Voice resumes
+monitoring automatically when Orca starts. You do not need to open the panel each time.
+It starts with new replies and alerts, skipping earlier history.
 
 ## Switching bots on
 
@@ -143,15 +149,27 @@ alert that has waited more than 90 seconds is dropped.
 
 ## Controls
 
+Hover over the microphone, bell or moon to see **Engine**, **Alerts** or **While you're away**.
+Click one to open its settings over the list. Click the same icon, press Escape or click outside
+to return to the same place in the list.
+
+The purple caret marks the estimated current word. Voice uses the elapsed share of each audio
+segment, measured at the player. These engines supply audio without word timestamps, so the
+caret can lead or lag the voice. The expanded card shows the last spoken excerpt after playback.
+Collapsing it removes the transcript from the panel.
+
+Drag either slider, scroll over it or focus it and use the arrow keys. The shortcuts below work
+inside Orca, including with the sidebar closed.
+
 | Control | What it does |
 | --- | --- |
-| **Mute all** | Stops speech, clears the queue and pauses checking until you unmute. Also the **Voice** item in the status bar (shown once a bot is switched on) and the command **Voice: Mute or unmute**. |
-| **Skip** | Stops the reply being read now. Also the command **Voice: Skip the current announcement**. |
+| **Mute all** (⌥⇧⌘M) | Stops speech, clears the queue and pauses checking until you unmute. Also the **Voice** item in the status bar (shown once a bot is switched on) and the command **Voice: Mute or unmute**. |
+| **Skip** (⌥⇧⌘K) | Stops the reply being read now. Also the command **Voice: Skip the current announcement**. |
 | Bot switches | Which bots you hear. All off to start. |
 | **English** / **Spanish** | The voice for each language, with a play button to preview it. |
-| **Speed** | 60 to 160 %, default 95 %. ElevenLabs allows 70 to 120 %. |
+| **Speed** | 60 to 160 %, default 95 %. ElevenLabs allows 70 to 120 %. Changes apply to the next segment synthesized. Buffered audio keeps its original speed. |
 | **Pauses** | **Short**, **Natural** (default) or **Long**, under **Engine**. At 100 % speed, Natural leaves about 150 ms between sentences, 250 ms between list items or lines and 400 ms at paragraphs and headings; Short and Long scale these down or up, and faster speech shortens them. Lines that only wrap add no pause. |
-| **Volume** | 0 to 100 %, default 35 %. 0 works like mute. |
+| **Volume** | 0 to 100 %, default 35 %. Changes reach the player immediately, including buffered speech. The curve gives finer control at low levels. 0 works like mute. |
 
 Your choices are kept when Orca restarts. All settings live in the panel; Voice adds nothing to
 Orca's Settings page.
@@ -185,7 +203,7 @@ When you install Voice, Orca shows this list and asks you to approve it.
 | **Its own secrets** (`secrets:own`) | To keep your optional ElevenLabs key encrypted. |
 
 It adds one sidebar panel, one status bar item and two commands (**Voice: Skip the current
-announcement** and **Voice: Mute or unmute**). It does not ask for terminal, workspace, agent,
+announcement** and **Voice: Mute or unmute**) with shortcuts. Upgrading to 0.5.0 may prompt for approval of these shortcuts. It does not ask for terminal, workspace, agent,
 notification or microphone access. Orca has no per-website network permission yet, so the only
 cloud address, `api.elevenlabs.io`, is fixed in the code.
 
@@ -241,6 +259,10 @@ with sensitive conversations switched off.
 with `rm -rf ~/Library/Caches/orca-voice`.
 
 ## How it works
+
+The [status bar item and worker entry](https://github.com/stablyai/orca/blob/main/docs/reference/plugin-manifest.md#fields)
+let Orca start Voice when the plugin is enabled and keep it running while idle. The worker
+handles monitoring and playback independently of the sidebar.
 
 Voice asks the Orca command-line tool, read-only, about every five seconds for each bot you
 switched on: `orca bot item list --status needs-you` for items that need you, `orca bot chats` for

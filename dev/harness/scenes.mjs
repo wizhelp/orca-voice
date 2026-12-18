@@ -16,7 +16,7 @@ const avatars = {
 const options = {
   bots: [bots[0], bots[1]],
   muted: false,
-  volume: 35,
+  volume: 60,
   speed: 95,
   pauses: 'natural',
   engine: 'kokoro',
@@ -38,20 +38,20 @@ const last = {
 }
 const system = {
   en: [
-    { id: 'Ava (Premium)', name: 'Ava (Premium)' },
-    { id: 'Zoe (Enhanced)', name: 'Zoe (Enhanced)' },
-    { id: 'Samantha', name: 'Samantha' }
+    { id: 'US · Premium', name: 'US · Premium' },
+    { id: 'UK · Enhanced', name: 'UK · Enhanced' },
+    { id: 'US · Standard', name: 'US · Standard' }
   ],
   es: [
-    { id: 'Mónica (Enhanced)', name: 'Mónica (Enhanced)' },
-    { id: 'Paulina', name: 'Paulina' }
+    { id: 'Spain · Enhanced', name: 'Spain · Enhanced' },
+    { id: 'Mexico · Standard', name: 'Mexico · Standard' }
   ]
 }
 const account = {
   connected: true,
   voices: [
-    { id: 'sample-1', name: 'Aria · Warm' },
-    { id: 'sample-2', name: 'Lucía · Clear' }
+    { id: 'sample-1', name: 'Studio · Warm' },
+    { id: 'sample-2', name: 'Studio · Clear' }
   ]
 }
 
@@ -60,7 +60,11 @@ const scene = (changes) => ({ ...base, ...changes, options: { ...options, ...(ch
 
 export const SCENES = {
   // A bot reading its reply now.
-  speaking: scene({ status: 'Speaking', active: 'Builder' }),
+  speaking: scene({
+    status: 'Speaking',
+    active: 'Builder',
+    reading: { id: bots[0].id, text: last['bot-builder'], offset: last['bot-builder'].indexOf('notes') }
+  }),
   // The bot list at rest: two switched on, two off.
   bots: scene({}),
   // The Alerts section: full replies or short alerts only.
@@ -68,7 +72,7 @@ export const SCENES = {
   // The Engine section with each local engine.
   kokoro: scene({ open: 'show-voice' }),
   piper: scene({ open: 'show-voice', options: { engine: 'piper' } }),
-  mac: scene({ open: 'show-voice', options: { engine: 'mac', macEn: 'Ava (Premium)', macEs: 'Mónica (Enhanced)' } }),
+  mac: scene({ open: 'show-voice', options: { engine: 'mac', macEn: 'US · Premium', macEs: 'Spain · Enhanced' } }),
   // ElevenLabs switched on with a saved key: the panel says text leaves the Mac.
   eleven: scene({
     open: 'show-voice',

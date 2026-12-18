@@ -98,7 +98,7 @@ export async function* cloudSentence(part: Sentence, o: Options, key: string, si
         }
         buffers = [bytes.subarray(end)]
         started = true
-        yield { text: '', audio: pcm(bytes.subarray(0, end)), pause: 0 }
+        yield { text: part.text, audio: pcm(bytes.subarray(0, end)), pause: 0 }
       }
     }
     const tail = Buffer.concat(buffers)

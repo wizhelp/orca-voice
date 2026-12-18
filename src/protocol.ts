@@ -32,6 +32,7 @@ export type State = {
   status: string
   last: Record<string, string>
   active?: string
+  reading?: { id: string; text: string; offset: number }
   warning?: string
 }
 export type Action =
@@ -52,5 +53,6 @@ declare module 'orca' {
   }
   interface PluginPanelEvents {
     'voice.changed': State
+    'voice.cursor': { id: string; offset: number }
   }
 }

@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { defaults } from './protocol'
 import { announcement } from './text'
-import { frames, pauseMs, pump } from './playback'
+import { frames, gain, pauseMs, pump } from './playback'
 
 const settings = { ...defaults, speed: 100, volume: 100 }
 
@@ -69,15 +69,20 @@ function device() {
     stdout,
     kill: () => child.emit('close', null)
   })
+  let level = -1
   let sent = 0
   stdin.on('data', (data) => {
-    if (data.length === 16) sent++
+    if (data.length !== 16) return
+    if (parseInt(data.toString('ascii', 0, 8), 16)) sent++
+    else level = parseInt(data.toString('ascii', 8), 16) / 1e6
   })
   stdin.on('end', () => child.emit('close', 0))
   return {
     child: child as unknown as Parameters<typeof pump>[0],
     sent: () => sent,
-    ack: () => stdout.write('1')
+    gain: () => level,
+    progress: (percent: number) => stdout.write(Buffer.of(2 + percent)),
+    ack: () => stdout.write(Buffer.of(1))
   }
 }
 const tick = () => new Promise((resolve) => setImmediate(resolve))
@@ -110,4 +115,68 @@ test('skip while backpressured stops production and discards buffered notificati
   await assert.rejects(running)
   assert.equal(sent(), 3)
   assert.equal(played, 0)
+})
+
+test('the perceptual fader has true silence, extra resolution near zero and unity at full volume', () => {
+  assert.equal(gain(0), 0)
+  assert.equal(gain(50), 0.25)
+  assert.equal(gain(100), 1)
+  for (let i = 1; i <= 100; i++) assert(gain(i) > gain(i - 1))
+})
+
+test('volume changes reach a full queue and progress belongs to the audible clip', async () => {
+  const player = device()
+  const live = { ...settings }
+  const seen: [string, number][] = []
+  const running = pump(
+    player.child,
+    clips(),
+    live,
+    new AbortController().signal,
+    () => {},
+    (text, fraction) => seen.push([text, fraction])
+  )
+  await tick()
+  assert.equal(player.gain(), 1)
+  live.volume = 50
+  player.progress(25)
+  await new Promise((resolve) => setTimeout(resolve, 65))
+  assert.equal(player.gain(), 0.25)
+  assert.equal(player.sent(), 3)
+  player.ack()
+  await tick()
+  player.progress(50)
+  player.ack()
+  player.ack()
+  player.ack()
+  await running
+  assert.deepEqual(seen, [
+    ['one', 0.25],
+    ['two', 0.5]
+  ])
+})
+
+test('streamed audio continues the same sentence instead of restarting the caret', async () => {
+  const player = device()
+  const positions: number[] = []
+  async function* split() {
+    yield { audio, text: 'Streamed sentence.', pause: 0 }
+    yield { audio, text: 'Streamed sentence.', pause: 150 }
+  }
+  const running = pump(
+    player.child,
+    split(),
+    settings,
+    new AbortController().signal,
+    () => {},
+    (_, fraction) => positions.push(fraction)
+  )
+  await tick()
+  player.progress(95)
+  player.ack()
+  player.progress(0)
+  player.progress(75)
+  player.ack()
+  await running
+  assert(positions[0] > 0 && positions[0] < positions[1] && positions[1] < positions[2])
 })

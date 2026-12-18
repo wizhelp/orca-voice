@@ -139,7 +139,7 @@
       const SHOTS = {
         1: [
           ['speaking', 'light', 'A bot reads its reply aloud', 640],
-          ['bots', 'dark', 'Only the bots you switch on', 640],
+          ['speaking', 'dark', 'Follow the words as you listen', 640],
           ['alerts', 'light', 'Full replies or short alerts', 640]
         ],
         2: [
@@ -214,7 +214,11 @@
         iframe.addEventListener('load', () => {
           addEventListener('message', (event) => {
             if (event.source !== iframe.contentWindow) return
-            const natural = iframe.contentDocument.querySelector('main').getBoundingClientRect().bottom + 22
+            const sheet = iframe.contentDocument.querySelector('.settings:not([hidden])')
+            const natural = Math.max(
+              iframe.contentDocument.querySelector('main').getBoundingClientRect().bottom + 22,
+              sheet ? sheet.getBoundingClientRect().top + sheet.scrollHeight + 78 : 0
+            )
             if (natural * zoom < height) {
               frame.style.height = Math.round(natural * zoom) + 'px'
               iframe.style.height = Math.round(natural) + 'px'

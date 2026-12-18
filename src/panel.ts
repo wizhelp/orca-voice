@@ -1,8 +1,9 @@
-import { styles, type Choice, type Account, type Engine } from './protocol'
+import { defaults, styles, type Choice, type Account, type Engine } from './protocol'
 import type { State, Bot, Action, Options } from './protocol'
-import { cards, header } from './display'
+import { cards, header, nextTab } from './display'
 
 const paths: Record<string, string> = {
+  chevron: 'M9 5l7 7-7 7',
   wave: 'M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4',
   skip: 'M5 5l11 7-11 7zM19 5v14',
   play: 'M6 4l13 8-13 8z',
@@ -29,9 +30,11 @@ document.querySelector('main')!.inert = true
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const button = (id: string) => el<HTMLButtonElement>(id)
 const settings = Array.from(document.querySelectorAll<HTMLButtonElement>('nav button'))
-function expand(selected?: HTMLButtonElement) {
+let openTab: string | null = null
+function expand(clicked?: string) {
+  openTab = nextTab(openTab, clicked)
   for (const control of settings) {
-    const open = selected === control
+    const open = openTab === control.id
     control.setAttribute('aria-expanded', String(open))
     const panel = el(control.getAttribute('aria-controls')!)
     panel.hidden = !open
@@ -39,8 +42,13 @@ function expand(selected?: HTMLButtonElement) {
   }
 }
 for (const control of settings) {
-  control.onclick = () => expand(control.getAttribute('aria-expanded') === 'true' ? undefined : control)
+  control.onclick = () => expand(control.id)
 }
+function closeOutside(event: Event) {
+  if (openTab && event.target instanceof Element && !event.target.closest('nav button, .settings')) expand()
+}
+document.addEventListener('click', closeOutside)
+document.addEventListener('focusin', closeOutside)
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || event.defaultPrevented) return
   const open = settings.find((control) => control.getAttribute('aria-expanded') === 'true')
@@ -101,6 +109,31 @@ const change = (values: Partial<Options>) => send({ type: 'update', values })
 function toggle(node: HTMLButtonElement, on: boolean) {
   node.setAttribute('aria-checked', String(on))
 }
+function transcript(node: HTMLElement, id: string) {
+  const reading = state.reading?.id === id ? state.reading : undefined
+  node.classList.toggle('speaking', !!reading)
+  const line = node.querySelector<HTMLElement>('.line')!
+  if (line.hidden) return
+  if (!reading) {
+    line.textContent = state.last[id] || 'No speech yet.'
+    return
+  }
+  const unread = document.createElement('span')
+  unread.className = 'unread'
+  unread.textContent = reading.text.slice(reading.offset)
+  line.replaceChildren(reading.text.slice(0, reading.offset), unread)
+}
+
+const editing = new Set<HTMLInputElement>()
+function paintLevel(input: HTMLInputElement) {
+  const value = input.valueAsNumber
+  const level = (value - Number(input.min)) / (Number(input.max) - Number(input.min))
+  input.style.setProperty('--level', level * 100 + '%')
+  input.setAttribute('aria-valuenow', input.value)
+  input.setAttribute('aria-valuetext', input.value + '%')
+  input.nextElementSibling!.textContent = input.value + '%'
+}
+const pauses = Array.from(document.querySelectorAll<HTMLButtonElement>('#pauses button'))
 const nodes = new Map<string, HTMLElement>()
 function draw(next: State) {
   state = next
@@ -133,20 +166,30 @@ function draw(next: State) {
     if (!node) {
       node = el<HTMLTemplateElement>('bot').content.firstElementChild!.cloneNode(true) as HTMLElement
       icons(node)
+      const card = node
+      const disclosure = card.querySelector<HTMLButtonElement>('.disclosure')!
+      const line = card.querySelector<HTMLElement>('.line')!
+      disclosure.onclick = () => {
+        line.hidden = !line.hidden
+        disclosure.setAttribute('aria-expanded', String(!line.hidden))
+        if (line.hidden) line.replaceChildren()
+        else transcript(card, b.id)
+      }
       nodes.set(b.id, node)
       list.append(node)
     }
     node.classList.toggle('on', b.on)
     void portrait(node, b, b.missing)
     node.querySelector('.name')!.textContent = b.name
-    node.querySelector('.location')!.textContent = b.missing
-      ? 'Unavailable'
-      : b.paired
-        ? 'Paired'
-        : 'Local'
-    const line = node.querySelector<HTMLElement>('.line')!
-    line.title = state.last[b.id] || ''
-    line.textContent = line.title
+    node.querySelector('.location')!.textContent =
+      state.reading?.id === b.id
+        ? 'Speaking'
+        : b.missing
+          ? 'Unavailable'
+          : b.paired
+            ? 'Paired'
+            : 'Local'
+    transcript(node, b.id)
     const sw = node.querySelector<HTMLButtonElement>('.switch')!
     toggle(sw, b.on)
     sw.setAttribute('aria-label', 'Hear ' + b.name)
@@ -158,24 +201,28 @@ function draw(next: State) {
   }
   for (const key of ['speed', 'volume', 'idle'] as const) {
     const input = el<HTMLInputElement>(key)
-    if (input === document.activeElement && input.type === 'range') continue
+    if (editing.has(input)) continue
     input.value = String(o[key])
-    if (input.type === 'range') input.nextElementSibling!.textContent = input.value + '%'
+    if (input.type === 'range') paintLevel(input)
   }
-  select('pauses').value = o.pauses
+  for (const control of pauses) control.setAttribute('aria-pressed', String(control.value === o.pauses))
   drawEngine(muted)
   toggle(button('read'), o.readReplies)
   toggle(button('mail'), o.mail)
 }
 button('refresh').onclick = refresh
 button('mute').onclick = () =>
-  change({ muted: !state.options.muted && !!state.options.volume, volume: state.options.volume || 35 })
+  change({
+    muted: !state.options.muted && !!state.options.volume,
+    volume: state.options.volume || defaults.volume
+  })
 button('skip').onclick = () => send({ type: 'skip' })
 button('read').onclick = () => change({ readReplies: !state.options.readReplies })
 button('mail').onclick = () => change({ mail: !state.options.mail })
 const select = (id: string) => el<HTMLSelectElement>(id)
 const engine = select('engine')
-select('pauses').onchange = () => change({ pauses: select('pauses').value as Options['pauses'] })
+for (const control of pauses)
+  control.onclick = () => change({ pauses: control.value as Options['pauses'] })
 const keyInput = el<HTMLInputElement>('key')
 const languages = ['en', 'es'] as const
 const piperOptions = (id: string) =>
@@ -332,10 +379,35 @@ for (const language of languages) {
   input.onchange = () => change({ [voiceKeys[selectedEngine()][language]]: input.value })
   button('preview-' + language).onclick = () => send({ type: 'preview', language })
 }
-for (const key of ['speed', 'volume', 'idle']) {
+select('idle').onchange = () => change({ idle: Number(select('idle').value) })
+for (const key of ['speed', 'volume'] as const) {
   const input = el<HTMLInputElement>(key)
-  if (key !== 'idle') input.oninput = () => (input.nextElementSibling!.textContent = input.value + '%')
-  input.onchange = () => change({ [key]: Number(input.value) })
+  // Coalesce drag events while a change is crossing the worker bridge.
+  // Ignore intermediate echoes so an earlier response can't move the thumb.
+  input.oninput = async () => {
+    paintLevel(input)
+    if (editing.has(input)) return
+    editing.add(input)
+    let value
+    do {
+      value = input.valueAsNumber
+      await change({ [key]: value })
+    } while (input.valueAsNumber !== value)
+    editing.delete(input)
+    input.value = String(state.options[key])
+    paintLevel(input)
+  }
+  input.addEventListener(
+    'wheel',
+    (event) => {
+      if (!event.deltaY || event.ctrlKey) return
+      event.preventDefault()
+      if (event.deltaY < 0) input.stepUp()
+      else input.stepDown()
+      input.dispatchEvent(new Event('input'))
+    },
+    { passive: false }
+  )
 }
 async function presence() {
   if (!state || state.options.muted || !state.options.volume) return
@@ -346,6 +418,12 @@ async function presence() {
   }
 }
 orca.plugin.on('voice.changed', draw)
+orca.plugin.on('voice.cursor', ({ id, offset }) => {
+  if (state?.reading?.id !== id) return
+  state = { ...state, reading: { ...state.reading, offset } }
+  const card = nodes.get(id)
+  if (card) transcript(card, id)
+})
 void orca.plugin
   .request('voice.state')
   .then((value) => {

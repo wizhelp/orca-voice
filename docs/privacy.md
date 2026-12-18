@@ -28,7 +28,7 @@ the microphone.
 | Your ElevenLabs API key, if you saved one | Orca's encrypted plugin secrets, backed by the system keychain; never in settings or logs |
 | The speech engines and voices you downloaded | `~/Library/Caches/orca-voice/v1` |
 | Audio while it is spoken | In memory, streamed to the macOS player. Only the macOS voices write temporary audio files, in a private folder removed after use |
-| The last line spoken for each bot | In memory only, shown in the panel; cleared when you mute or switch the bot off |
+| The current spoken segment and up to 120 characters of the last completed segment per enabled bot | In memory only, displayed only on expanded cards and cleared when you mute or switch the bot off |
 
 Replies are not saved. A crash while using the macOS voices can leave a temporary audio file in
 the system temporary folder.

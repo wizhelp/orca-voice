@@ -7,7 +7,13 @@ import { cloudSentence, reason } from './cloud'
 function localVoices(o: Options) {
   return o.engine === 'piper'
     ? o
-    : { ...o, en: o.kokoroEn, es: o.kokoroEs === 'piper' ? o.es : o.kokoroEs }
+    : {
+        get speed() {
+          return o.speed
+        },
+        en: o.kokoroEn,
+        es: o.kokoroEs === 'piper' ? o.es : o.kokoroEs
+      }
 }
 export function keepWarm(o: Options, signal: AbortSignal) {
   if (o.engine === 'kokoro' || o.engine === 'piper') {

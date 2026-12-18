@@ -92,3 +92,14 @@ Before any engine speaks, Voice:
 - detects the language of each sentence; very short or mixed sentences follow the one before.
 
 The filter is pattern-based. Unusual formats can slip through or be skipped.
+
+## Following playback
+
+The audio player reports its sample position, adjusted for output latency. Voice estimates
+the current word from the fraction of the segment played. For ElevenLabs, the first streamed
+chunk can play before the total duration is known. Voice estimates that chunk’s share and
+continues from there as the remaining audio plays.
+
+Speed is set at synthesis time to preserve the voice’s pitch. Volume uses a quadratic gain
+curve at the player. At 50% the amplitude is one quarter of full scale, about −12 dB.
+Changing the volume also affects audio already scheduled for playback.

@@ -32,3 +32,20 @@ export function header({ options: o, status, active }: State, present: boolean) 
     : status
   return { title, detail, notice, color: muted ? 'red' : !present ? 'gold' : active ? 'blue' : 'green' }
 }
+
+export function nextTab(current: string | null, clicked?: string) {
+  return clicked && clicked !== current ? clicked : null
+}
+
+// Snap estimated audio progress to a word boundary. Offsets refer to
+// the original UTF-16 string, including punctuation and repeated spaces.
+export function caretOffset(text: string, fraction: number) {
+  if (fraction >= 1) return text.length
+  const position = text.length * fraction
+  let offset = 0
+  for (const word of text.matchAll(/\S+/gu)) {
+    if (word.index > position) break
+    offset = word.index
+  }
+  return offset
+}

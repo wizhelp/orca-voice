@@ -477,8 +477,8 @@ test('worker routes the paired bot through its environment and explains short al
   try {
     await new Promise((resolve) => setImmediate(resolve))
     f.change()
-    // Updating settings also starts an immediate poll, without waiting for the timer.
-    await live.request('voice.action', { type: 'update', values: { volume: 40 } })
+    // Changing the mail preference starts an immediate poll, without waiting for the timer.
+    await live.request('voice.action', { type: 'update', values: { mail: true } })
     await new Promise((resolve) => setImmediate(resolve))
     const result = await live.request('voice.state')
     assert.deepEqual(f.calls, [
@@ -494,6 +494,47 @@ test('worker routes the paired bot through its environment and explains short al
     assert(live.logs.includes(result.warning!))
     assert(!JSON.stringify(live.logs).includes(text))
     assert(!JSON.stringify(live.logs).includes(bot.name))
+  } finally {
+    await live.deactivate()
+  }
+})
+
+test('a saved bot starts monitoring and playing on activation without a panel request', async () => {
+  const f = pairedHistory(() => answer)
+  const spoken: string[] = []
+  const live = await mountWorker(
+    {
+      default: (orca: OrcaWorkerApi) =>
+        worker.start(
+          orca,
+          {
+            present: async () => true,
+            play: async (source, _settings, _signal, done, progress) => {
+              for await (const clip of source) {
+                progress?.(clip.text, 0.5)
+                spoken.push(clip.text)
+                done(clip.text)
+              }
+            }
+          },
+          f.read,
+          async function* (parts) {
+            for (const part of parts)
+              yield { ...part, audio: { sampleRate: 24000, samples: new Float32Array(2) } }
+          }
+        ),
+      deactivate: worker.deactivate
+    },
+    { host: mockHost({ storage: { options: { bots: [pairedBot] } } }) }
+  )
+  try {
+    await new Promise((resolve) => setImmediate(resolve))
+    assert(f.calls.includes('paired bot chats'))
+    assert.deepEqual(spoken, [])
+    f.change('Ready')
+    await new Promise((resolve) => setTimeout(resolve, 5200))
+    assert.deepEqual(spoken.slice(0, 2), ['Builder replied.', 'Ready.'])
+    assert(live.logs.some((line) => line.includes('Playback complete')))
   } finally {
     await live.deactivate()
   }
