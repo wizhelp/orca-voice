@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voice listing images</title>
+    <!--
+      Listing images from sample bots: ?shot=1..3 places three panels side by side (1280×800),
+      ?shot=cover the cover (1600×1000), ?shot=social the GitHub social preview (1280×640). Each
+      panel is the real src/panel.html in a frame, answered by dev/harness/stub.mjs. Made by
+      `node dev/harness/shoot.mjs`.
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      body {
+        background: linear-gradient(135deg, #e7eefc 0%, #f3f0fb 55%, #eef6f2 100%);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .row {
+        display: flex;
+        gap: 26px;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 26px 30px 0;
+      }
+      .col {
+        display: flex;
+        flex-direction: column;
+      }
+      .frame {
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow:
+          0 1px 2px rgba(15, 23, 42, 0.08),
+          0 16px 42px rgba(15, 23, 42, 0.2);
+        background: #fff;
+      }
+      .frame.dark {
+        background: #0a0a0a;
+      }
+      .frame iframe {
+        display: block;
+        border: 0;
+        width: 100%;
+      }
+      .label {
+        font-size: 16px;
+        font-weight: 650;
+        color: #1e293b;
+        text-align: center;
+        margin: 0 0 10px;
+        letter-spacing: -0.01em;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 26px;
+        padding: 44px 64px 6px;
+      }
+      .head img {
+        width: 112px;
+        height: 112px;
+        border-radius: 26px;
+        box-shadow: 0 10px 30px rgba(30, 64, 175, 0.3);
+      }
+      .head h1 {
+        margin: 0;
+        font-size: 54px;
+        letter-spacing: -0.035em;
+        color: #0f172a;
+      }
+      .head p {
+        margin: 8px 0 0;
+        font-size: 23px;
+        line-height: 1.35;
+        color: #334155;
+        max-width: 1250px;
+      }
+      .social {
+        flex-direction: row;
+        align-items: center;
+        padding: 0 0 0 64px;
+      }
+      .social .text {
+        width: 540px;
+        flex: none;
+      }
+      .social .text img {
+        width: 96px;
+        height: 96px;
+        border-radius: 22px;
+        box-shadow: 0 10px 30px rgba(30, 64, 175, 0.3);
+      }
+      .social h1 {
+        margin: 22px 0 0;
+        font-size: 56px;
+        letter-spacing: -0.035em;
+        color: #0f172a;
+      }
+      .social p {
+        margin: 12px 0 0;
+        font-size: 25px;
+        line-height: 1.35;
+        color: #334155;
+      }
+      .social .chips {
+        margin-top: 22px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .social .chips span {
+        font-size: 16px;
+        font-weight: 600;
+        color: #1e3a8a;
+        background: rgba(37, 99, 235, 0.1);
+        border-radius: 999px;
+        padding: 5px 12px;
+      }
+      .social .row {
+        padding: 0;
+        gap: 22px;
+        margin-top: 40px;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      const params = new URLSearchParams(location.search)
+      const shot = params.get('shot') ?? '1'
+      // [scene, theme, label, frame height]
+      const SHOTS = {
+        1: [
+          ['speaking', 'light', 'A bot reads its reply aloud', 640],
+          ['bots', 'dark', 'Only the bots you switch on', 640],
+          ['alerts', 'light', 'Full replies or short alerts', 640]
+        ],
+        2: [
+          ['kokoro', 'light', 'Kokoro: natural and offline', 690],
+          ['piper', 'dark', 'Piper: small and fast', 690],
+          ['mac', 'light', 'Your Mac’s own voices', 690]
+        ],
+        3: [
+          ['eleven', 'dark', 'Optional ElevenLabs streaming', 690],
+          ['away', 'light', 'Quiet while you are away', 690],
+          ['muted', 'dark', 'Mute everything in one press', 690]
+        ],
+        cover: [
+          ['speaking', 'light', '', 700],
+          ['kokoro', 'dark', '', 700],
+          ['bots', 'light', '', 700]
+        ],
+        social: [
+          ['speaking', 'light', '', 560],
+          ['kokoro', 'dark', '', 560]
+        ]
+      }
+      // Panel width in CSS pixels and how much it is enlarged, so text stays readable when the
+      // plugin page shrinks the image.
+      const WIDTH = { 1: 384, 2: 384, 3: 384, cover: 400, social: 384 }
+      const ZOOM = { 1: 1.02, 2: 1.02, 3: 1.02, cover: 1.1, social: 0.76 }
+      const panels = SHOTS[shot]
+      const width = WIDTH[shot]
+      const zoom = ZOOM[shot]
+      let host = document.body
+      if (shot === 'cover') {
+        const head = document.createElement('div')
+        head.className = 'head'
+        head.innerHTML = `<img src="../../docs/listing/icon.png" alt="" /><div><h1>Voice for Orca</h1>
+          <p>Hear your Orca bots read their replies aloud. Natural text-to-speech that runs offline on your Mac, with a short spoken alert when a bot needs you.</p></div>`
+        document.body.append(head)
+      }
+      if (shot === 'social') {
+        document.body.classList.add('social')
+        document.body.style.flexDirection = 'row'
+        document.body.style.alignItems = 'center'
+        document.body.style.padding = '0 0 0 64px'
+        const text = document.createElement('div')
+        text.className = 'text'
+        text.innerHTML = `<img src="../../docs/listing/icon.png" alt="" /><h1>Voice for Orca</h1>
+          <p>Text-to-speech for your Orca bots: hear their replies read aloud, offline on your Mac.</p>
+          <div class="chips"><span>Kokoro</span><span>Piper</span><span>macOS voices</span><span>ElevenLabs optional</span></div>`
+        document.body.append(text)
+      }
+      const row = document.createElement('div')
+      row.className = 'row'
+      document.body.append(row)
+      let pending = panels.length
+      for (const [scene, theme, label, height] of panels) {
+        const col = document.createElement('div')
+        col.className = 'col'
+        if (label) {
+          const caption = document.createElement('p')
+          caption.className = 'label'
+          caption.textContent = label
+          col.append(caption)
+        }
+        const frame = document.createElement('div')
+        frame.className = 'frame ' + theme
+        frame.style.width = Math.round(width * zoom) + 'px'
+        frame.style.height = height + 'px'
+        const iframe = document.createElement('iframe')
+        iframe.style.zoom = zoom
+        iframe.style.width = width + 'px'
+        iframe.style.height = Math.round(height / zoom) + 'px'
+        // A panel shorter than its frame ends there instead of showing empty space.
+        iframe.addEventListener('load', () => {
+          addEventListener('message', (event) => {
+            if (event.source !== iframe.contentWindow) return
+            const natural = iframe.contentDocument.querySelector('main').getBoundingClientRect().bottom + 22
+            if (natural * zoom < height) {
+              frame.style.height = Math.round(natural * zoom) + 'px'
+              iframe.style.height = Math.round(natural) + 'px'
+            }
+          })
+        })
+        iframe.src = `./panel.html?scene=${scene}&theme=${theme}`
+        frame.append(iframe)
+        col.append(frame)
+        row.append(col)
+      }
+      addEventListener('message', (event) => {
+        if (event.data?.ready && --pending === 0) {
+          setTimeout(() => (document.body.dataset.ready = 'true'), 300)
+        }
+      })
+    </script>
+  </body>
+</html>

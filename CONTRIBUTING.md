@@ -56,14 +56,14 @@ A voice must come from [rhasspy/piper-voices](https://huggingface.co/rhasspy/pip
 model card must allow public and commercial use: a public-domain, CC0, CC-BY, MIT, Apache-2.0 or
 similar dataset, and no fine-tuning from a model with research-only or non-commercial terms. Add
 the exact size and SHA-256 of the `.onnx` and `.onnx.json` files at the pinned revision to
-`src/piper/assets.mjs`, the option to `src/panel.tsx`, and a row to the voice tables in
-`README.md` and `THIRD_PARTY_NOTICES.md`.
+`src/piper/assets.mjs`, the option to `src/panel.html`, and a row to the voice tables in
+[`docs/engines.md`](docs/engines.md) and `THIRD_PARTY_NOTICES.md`.
+
+## Screenshots
+
+Images in `docs/listing` are made from sample bots with `node dev/harness/shoot.mjs`; see
+[docs/listing/README.md](docs/listing/README.md). Never add a screenshot of a real Orca install.
 
 ## Releasing (maintainers)
 
-1. Update `version` in `orca-plugin.json` and move **Unreleased** in `CHANGELOG.md` to the new
-   version with today's date.
-2. Merge to `main` and wait for CI to pass.
-3. Tag that commit on `main` and push the tag:
-   `git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0`.
-4. For a catalog, `orca plugin release-entry . --json` prints the entry for that commit.
+See [docs/releasing.md](docs/releasing.md).

@@ -8,8 +8,9 @@ Only the latest release receives fixes.
 
 Please report vulnerabilities privately through GitHub's
 [private vulnerability reporting](https://github.com/wizhelp/orca-voice/security/advisories/new)
-("Report a vulnerability" on the Security tab), not in a public issue. Include the version, what
-you did and what happened. We aim to reply within a week.
+("Report a vulnerability" on the Security tab), not in a public issue. If that form is not
+available, email business@wizhelp.net. Include the version, what you did and what happened. We
+aim to reply within a week.
 
 ## What Voice does with your data
 

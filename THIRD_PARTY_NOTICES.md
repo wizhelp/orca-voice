@@ -1,7 +1,7 @@
 # Third-party notices
 
-Voice is released under the [MIT License](LICENSE). This file lists the code it adapts and the
-software and voice models it downloads when it runs.
+Voice is released under the [MIT License](LICENSE). This file lists the software and voice models
+it downloads when it runs, and the file formats it follows.
 
 ## Downloaded at run time
 
