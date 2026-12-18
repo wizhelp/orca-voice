@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
+import { avatar } from './avatar'
 import type { Bot } from './protocol'
 import { lifetime } from './queue'
 
@@ -232,6 +234,12 @@ export class Bots {
   async list(): Promise<Bot[]> {
     this.directory = targets((await this.call('local', 'bot', 'list')).bots)
     return this.directory.map(({ id, name, paired }) => ({ id, name, paired }))
+  }
+  async picture(id: string) {
+    const bot = this.directory.find((row) => row.id === id)
+    if (!bot) return null
+    const assets = join(dirname(executable), '..', 'app.asar.unpacked', 'out', 'renderer', 'assets')
+    return avatar(bot, assets)
   }
   reset(bots: Bot[]) {
     clearInterval(this.timer)

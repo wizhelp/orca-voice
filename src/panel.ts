@@ -28,6 +28,51 @@ icons(document)
 document.querySelector('main')!.inert = true
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const button = (id: string) => el<HTMLButtonElement>(id)
+const settings = Array.from(document.querySelectorAll<HTMLButtonElement>('nav button'))
+function expand(selected?: HTMLButtonElement) {
+  for (const control of settings) {
+    const open = selected === control
+    control.setAttribute('aria-expanded', String(open))
+    const panel = el(control.getAttribute('aria-controls')!)
+    panel.hidden = !open
+    if (!open && panel.id === 'voice') el<HTMLInputElement>('key').value = ''
+  }
+}
+for (const control of settings) {
+  control.onclick = () => expand(control.getAttribute('aria-expanded') === 'true' ? undefined : control)
+}
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || event.defaultPrevented) return
+  const open = settings.find((control) => control.getAttribute('aria-expanded') === 'true')
+  if (!open) return
+  event.preventDefault()
+  expand()
+  open.focus()
+})
+
+const portraits = new WeakMap<HTMLElement, Bot[]>()
+async function portrait(node: HTMLElement, bot: Bot, missing: boolean) {
+  if (portraits.get(node) === directory) return
+  const revision = directory
+  portraits.set(node, revision)
+  const tile = node.querySelector<HTMLElement>('.portrait')!
+  tile.querySelector('img, span')?.remove()
+  if (bot.paired || missing) return
+  const avatar = await orca.plugin.request('voice.avatar', { id: bot.id }).catch(() => null)
+  if (!avatar || directory !== revision || !node.isConnected) return
+  if ('emoji' in avatar) {
+    const emoji = document.createElement('span')
+    emoji.textContent = avatar.emoji
+    tile.append(emoji)
+  } else {
+    const image = new Image()
+    image.alt = ''
+    image.onerror = () => image.remove()
+    image.src = avatar.image
+    tile.append(image)
+  }
+}
+
 let state: State
 let directory: Bot[] = []
 let present = true
@@ -54,7 +99,6 @@ async function send(input: Action) {
 }
 const change = (values: Partial<Options>) => send({ type: 'update', values })
 function toggle(node: HTMLButtonElement, on: boolean) {
-  node.textContent = on ? 'ON' : 'OFF'
   node.setAttribute('aria-checked', String(on))
 }
 const nodes = new Map<string, HTMLElement>()
@@ -67,12 +111,13 @@ function draw(next: State) {
   el('status').textContent = info.title
   el('detail').textContent = info.detail
   el('notice').textContent = info.notice
+  el('sending').textContent = o.engine === 'eleven' ? 'Text is sent to ElevenLabs.' : ''
   document.querySelector('header')!.style.setProperty('--tone', 'var(--' + info.color + ')')
   button('skip').disabled = !state.active
   button('mute').disabled = false
   button('mute').textContent = muted ? 'Unmute' : 'Mute all'
   button('mute').classList.toggle('resume', muted)
-  el('count').textContent = o.bots.length + ' on'
+  el('count').textContent = o.bots.length + ' enabled'
   const rows = cards(o.bots, directory)
   for (const [id, node] of nodes)
     if (!rows.some((b) => b.id === id)) {
@@ -92,6 +137,7 @@ function draw(next: State) {
       list.append(node)
     }
     node.classList.toggle('on', b.on)
+    void portrait(node, b, b.missing)
     node.querySelector('.name')!.textContent = b.name
     node.querySelector('.location')!.textContent = b.missing
       ? 'Unavailable'
@@ -100,14 +146,14 @@ function draw(next: State) {
         : 'Local'
     const line = node.querySelector<HTMLElement>('.line')!
     line.title = state.last[b.id] || ''
-    line.textContent = line.title || 'Nothing spoken yet'
+    line.textContent = line.title
     const sw = node.querySelector<HTMLButtonElement>('.switch')!
     toggle(sw, b.on)
     sw.setAttribute('aria-label', 'Hear ' + b.name)
     sw.onclick = () => send({ type: 'toggle', id: b.id })
-    const test = node.querySelector<HTMLButtonElement>('.last button')!
+    const test = node.querySelector<HTMLButtonElement>('.play')!
     test.disabled = muted || b.missing
-    test.setAttribute('aria-label', 'Test ' + b.name)
+    test.setAttribute('aria-description', b.name)
     test.onclick = () => send({ type: 'test', id: b.id })
   }
   for (const key of ['speed', 'volume', 'idle'] as const) {

@@ -8,6 +8,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
+### Changed
+
+- Keep bots visible and move Engine, Alerts and While you're away into a collapsible top menu.
+- Simplify bot cards with neutral borders, icon-only play buttons and switches that show state
+  through position and color. The switches and play buttons have screen reader labels.
+- Show local bot pictures when available, with a red or green robot for paired bots and missing pictures.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added
@@ -63,7 +72,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 - Sidebar panel with mute, skip, bot switches, full replies or alerts only, voice choice, volume,
   speed and idle limit; palette commands to skip and mute; a status bar item to mute.
 
-[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/wizhelp/orca-voice/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wizhelp/orca-voice/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wizhelp/orca-voice/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/wizhelp/orca-voice/releases/tag/v0.1.0

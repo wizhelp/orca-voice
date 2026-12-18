@@ -5,6 +5,7 @@ export const styles = {
   en: ['af_heart', 'am_michael', 'bf_emma', 'bm_george'],
   es: ['piper', 'ef_dora', 'em_alex']
 }
+export type Avatar = { image: string } | { emoji: string }
 export type Bot = { id: string; name: string; paired: boolean }
 export const defaults = {
   bots: [] as Bot[],
@@ -44,6 +45,7 @@ declare module 'orca' {
     'voice.account': { output: Account }
     'voice.system': { output: { en: Choice[]; es: Choice[] } }
     'voice.present': { output: boolean }
+    'voice.avatar': { input: { id: string }; output: Avatar | null }
     'voice.bots': { output: Bot[] }
     'voice.action': { input: Action; output: State }
   }
