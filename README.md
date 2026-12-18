@@ -1,7 +1,7 @@
 # Voice for Orca
 
-**Hear your Orca bots read their replies aloud.** Natural text to speech (TTS) that runs offline
-on your Mac, with a short spoken alert when a bot needs you.
+**Hear your Orca bots read their replies aloud.** Offline text-to-speech (TTS) on macOS with
+Kokoro, Piper or system voices; ElevenLabs optional.
 
 ![Voice for Orca: a bot reading its reply aloud, the Kokoro engine settings and the bot list, with sample bots](docs/listing/cover.png)
 

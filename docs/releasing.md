@@ -25,8 +25,8 @@ it automatically.
 
    ```sh
    git switch main && git pull
-   git tag -a v0.5.0 -m v0.5.0
-   git push origin v0.5.0
+   git tag -a v0.5.1 -m v0.5.1
+   git push origin v0.5.1
    ```
 
 7. **Check the listing.** Within about an hour the plugin directory picks up the tag. Its status,

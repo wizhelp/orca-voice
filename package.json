@@ -1,7 +1,7 @@
 {
   "name": "orca-voice",
   "private": true,
-  "description": "Development tooling only: Orca loads the plugin from its sources with no build step.",
+  "description": "Hear your Orca bots read their replies aloud. Offline text-to-speech (TTS) on macOS with Kokoro, Piper or system voices; ElevenLabs optional.",
   "author": "wizhelp",
   "license": "MIT",
   "homepage": "https://github.com/wizhelp/orca-voice",
@@ -23,5 +23,5 @@
     "@types/node": "^22",
     "typescript": "^5.9.3"
   },
-  "version": "0.5.0"
+  "version": "0.5.1"
 }
