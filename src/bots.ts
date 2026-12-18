@@ -24,7 +24,17 @@ type Item = {
 }
 type Entry = { kind: string; role?: string; text?: string }
 type Transcript = { kind: string; orcaSessionId: string; state: string; entries: Entry[] }
+export const replyIssues = {
+  filtered: 'No speakable text remained after privacy and code filtering.',
+  unconfirmed: 'Orca has not confirmed that the reply is complete.',
+  failed: 'Orca could not retrieve the chat history. Check the connection.',
+  incomplete: 'The completed chat history did not include the full reply.',
+  mismatched: 'The chat history did not match the current session or prompt.'
+}
+export type ReplyIssue = keyof typeof replyIssues
+
 export type Notice = {
+  fallback?: ReplyIssue
   kind: 'done' | 'waiting' | 'blocked' | 'item'
   bot: Bot
   key: string
@@ -76,23 +86,39 @@ function isMail(prompt: string) {
   return /^(?:─+ From:|\[Agent mail|<orchestration)/i.test(prompt.trim())
 }
 
-export function answerText(chat: Chat, data: Transcript, includeMail = false) {
-  if (data.kind !== 'chat' || data.orcaSessionId !== chat.id || data.state !== 'done') return ''
+function excluded(prompt: string) {
+  return /^(?:\[automati|\[Orca|<system)/i.test(prompt.trim())
+}
+
+// Keep deliberately silent turns separate from incomplete history. A preview
+// can lag behind, so the actual speech must always come from the transcript.
+function completedTurn(chat: Chat, data: Transcript) {
+  if (!Array.isArray(data.entries)) return 'incomplete'
   const messages = data.entries.filter((e) => e.kind === 'message')
   const last = messages.at(-1)
-  if (last?.role !== 'assistant' || !last.text?.trim() || last.text.trim() === 'NO_REPLY') return ''
+  if (last?.text?.trim() === 'NO_REPLY') return null
   const asked = messages.reverse().find((e) => e.role === 'user')?.text
-  // Mail also has role=user. Only the assistant's final text is eligible.
-  if (!asked || /^(?:\[automati|\[Orca|<system)/i.test(asked.trim()) || (!includeMail && isMail(asked)))
-    return ''
-  if (chat.lastAsked && !compact(asked).startsWith(compact(chat.lastAsked).slice(0, 120))) return ''
-  // lastSaid can be missing or still refer to a previous turn.
-  return last.text
+  if (asked && excluded(asked)) return null
+  if (chat.lastAsked && asked && !compact(asked).startsWith(compact(chat.lastAsked).slice(0, 120)))
+    return 'mismatched'
+  if (last?.role === 'system') return null
+  if (!asked || last?.role !== 'assistant' || !last.text?.trim()) return 'incomplete'
+  return { asked, text: last.text }
+}
+
+export function answerText(chat: Chat, data: Transcript, includeMail = false) {
+  if (data.kind !== 'chat' || data.orcaSessionId !== chat.id || data.state !== 'done') return ''
+  const turn = completedTurn(chat, data)
+  if (!turn || typeof turn === 'string' || (!includeMail && isMail(turn.asked))) return ''
+  return turn.text
 }
 
 type Cursor = {
   activity: number
   summary: string
+  preview: string
+  freshPreview: boolean
+  failures: number
   pending: boolean
   alerted: boolean
   turn?: string
@@ -108,8 +134,52 @@ export class Snapshot {
   constructor(
     private bot: Bot,
     private call: Read,
-    private notify: (notice: Notice) => void
+    private notify: (notice: Notice) => void,
+    private problem: (issue: ReplyIssue) => void = () => {}
   ) {}
+
+  private async place(environment: string, chat: Chat) {
+    const show = await this.call(environment, 'agent', 'show', 'orca_session_id:' + chat.id)
+    return show?.places?.find?.((p: Transcript) => p.kind === 'chat' && p.orcaSessionId === chat.id)
+      ?.state
+  }
+
+  private async missing(
+    environment: string,
+    chat: Chat,
+    cursor: Cursor,
+    issue: Exclude<ReplyIssue, 'filtered'>
+  ) {
+    // Give the transcript time to catch up with the index. Don't read a
+    // possibly stale or truncated preview aloud, even as a last resort.
+    if (++cursor.failures !== 3) return
+    const asked = chat.lastAsked?.trim()
+    const said = chat.lastSaid?.trim()
+    if (
+      (issue === 'incomplete' || issue === 'failed') &&
+      cursor.freshPreview &&
+      asked &&
+      !excluded(asked) &&
+      said &&
+      said !== 'NO_REPLY' &&
+      (issue === 'incomplete' ||
+        (await this.place(environment, chat).catch(() => undefined)) === 'done')
+    ) {
+      cursor.pending = false
+      this.notify({
+        bot: this.bot,
+        kind: 'done',
+        key: chat.id,
+        at: cursor.activity,
+        text: '',
+        mail: isMail(asked),
+        fallback: issue
+      })
+    } else {
+      this.problem(issue)
+    }
+  }
+
   async poll(environment: string) {
     const bot = this.bot
     const args = ['--bot', bot.name]
@@ -154,7 +224,14 @@ export class Snapshot {
       const changed =
         !previous || previous.activity !== chat.lastActivityAt || previous.summary !== summary
       if (!changed && !previous.pending) continue
+      const preview = digest(chat.lastSaid || '')
+      const retrying = previous?.pending && previous.summary === summary
       const cursor: Cursor = {
+        preview,
+        freshPreview: retrying
+          ? previous.freshPreview
+          : this.initialized && preview !== previous?.preview,
+        failures: retrying ? previous.failures : 0,
         activity: chat.lastActivityAt,
         summary,
         pending: false,
@@ -173,38 +250,44 @@ export class Snapshot {
       // history, even when the preview does not change again.
       cursor.pending = true
       const session = 'orca_session_id:' + chat.id
-      const result = (await this.call(
+      const result: Transcript | undefined = await this.call(
         environment,
         'agent',
         'read',
         session,
         '--limit',
         '100'
-      )) as Transcript
+      ).catch(() => undefined)
+      if (!result) {
+        await this.missing(environment, chat, cursor, 'failed')
+        continue
+      }
       if (result.orcaSessionId !== chat.id || result.kind !== 'chat') {
         cursor.pending = false
+        this.problem('mismatched')
         continue
       }
       if (result.state === 'working') {
+        cursor.failures = 0
         if (cursor.alerted) continue
-        const show = await this.call(environment, 'agent', 'show', session)
-        const place = show?.places?.find?.(
-          (p: Transcript) => p.kind === 'chat' && p.orcaSessionId === chat.id
-        )
-        if (place?.state !== 'waiting' && place?.state !== 'blocked') continue
+        const place = await this.place(environment, chat)
+        if (place !== 'waiting' && place !== 'blocked') continue
         cursor.alerted = true
-        this.notify({ bot, kind: place.state, key: chat.id, at: cursor.activity, text: '' })
+        this.notify({ bot, kind: place, key: chat.id, at: cursor.activity, text: '' })
         continue
       }
-      if (result.state !== 'done') continue
-      const asked = [...result.entries]
-        .reverse()
-        .find((e) => e.kind === 'message' && e.role === 'user')?.text
-      if (chat.lastAsked && asked && !compact(asked).startsWith(compact(chat.lastAsked).slice(0, 120)))
+      if (result.state !== 'done') {
+        await this.missing(environment, chat, cursor, 'unconfirmed')
         continue
-      const text = answerText(chat, result, true)
+      }
+      const reply = completedTurn(chat, result)
+      if (typeof reply === 'string') {
+        await this.missing(environment, chat, cursor, reply)
+        continue
+      }
       cursor.pending = false
-      if (!text || !asked) continue
+      if (!reply) continue
+      const { asked, text } = reply
       const turn = digest(JSON.stringify([asked, text]))
       if (cursor.turn === turn) continue
       cursor.turn = turn
@@ -228,7 +311,7 @@ export class Bots {
   private timer?: ReturnType<typeof setInterval>
   constructor(
     private notify: (notice: Notice) => void,
-    private unavailable: () => void,
+    private unavailable: (issue?: ReplyIssue) => void,
     private call: Read = read
   ) {}
   async list(): Promise<Bot[]> {
@@ -248,9 +331,16 @@ export class Bots {
     if (!bots.length) return
     for (const bot of bots) {
       if (this.observers.has(bot.id)) continue
-      const observer = new Snapshot(bot, this.call, (n) => {
-        if (this.observers.get(bot.id) === observer) this.notify(n)
-      })
+      const observer = new Snapshot(
+        bot,
+        this.call,
+        (n) => {
+          if (this.observers.get(bot.id) === observer) this.notify(n)
+        },
+        (issue) => {
+          if (this.observers.get(bot.id) === observer) this.unavailable(issue)
+        }
+      )
       this.observers.set(bot.id, observer)
     }
     const poll = async () => {

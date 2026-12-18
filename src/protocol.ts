@@ -12,6 +12,7 @@ export const defaults = {
   muted: false,
   volume: 35,
   speed: 95,
+  pauses: 'natural' as 'short' | 'natural' | 'long',
   engine: 'kokoro' as Engine,
   kokoroEn: styles.en[0],
   kokoroEs: styles.es[0],

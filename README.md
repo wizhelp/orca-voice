@@ -27,7 +27,7 @@ API key.
 
 Use Orca desktop 1.4.274 or newer in the Applications folder. Kokoro and Piper require Node.js
 22 or newer in the standard Homebrew or Node installer location. A version manager alone may
-leave Node outside the worker’s search paths. Allow about 450 MB for the default bilingual
+leave Node outside the worker’s search paths. Allow about 550 MB for the default bilingual
 setup plus temporary space for downloads. The macOS engine needs neither Node nor model downloads
 from Voice.
 
@@ -46,13 +46,15 @@ For a specific release, append its tag to the repository name when installing.
 
 1. Open **Voice** from the speaker icon in Orca's right sidebar.
 2. Open **Engine**, choose **Kokoro-82M** and press the play icon beside English.
-   The first play downloads the CPU runtime, phonemizer, quantized model (92 MB) and voice (about 0.5 MB). Watch progress under **Mute all**.
+   The first play downloads the CPU runtime, phonemizer, quantized model (177 MB on Apple silicon or 92 MB on Intel) and voice (about 0.5 MB). Watch progress under **Mute all**.
 3. Preview Spanish. It uses Piper by default and downloads its runtime and voice on first play.
    Choose a Kokoro Spanish voice to use the same runtime for both languages.
 
 Downloads come from the npm registry (the engine) and from Hugging Face (the voices), at pinned
 versions. Each file is checked against a SHA-256 or SHA-512 hash in the source before it is used.
 They are kept in `~/Library/Caches/orca-voice/v1` and only downloaded once.
+On Apple silicon, the first play after upgrading downloads a faster unsigned 8-bit model.
+Voice can still use the older cached model if that download fails.
 
 ## Choose an engine
 
@@ -110,6 +112,7 @@ in memory only. Muting or switching the bot off clears it.
 | **English** / **Spanish** | The voice for each language. See [Voices](#voices). |
 | **Volume** | 0 to 100 %. 0 works like mute. Default 35 %. |
 | **Speed** | 60 to 160 %. Default 95 %. ElevenLabs clamps speed to 70–120 %. |
+| **Pauses** | Choose Short, Natural (default) or Long in **Engine**. At 100% speed, Natural targets 150 ms between sentences, 250 ms between list items or hard line breaks and 400 ms at paragraphs and headings. Faster speech shortens the pauses. Soft wraps add no pause. |
 | **Stay silent after** | How long you can be idle before Voice stops talking: 30 seconds, 1, 5 (default) or 15 minutes. |
 
 ## How it works
@@ -129,8 +132,11 @@ tool output and `NO_REPLY` are skipped. A reply delivered only to a mailbox is u
 in the chat transcript. Voice does not read mailboxes. Voice never reads terminals or
 screens and never writes to chats.
 
-Speech is made one sentence ahead of playback, so a long reply starts quickly. A queue holds up to
-eight alerts; a newer alert from the same chat replaces an older one, and an alert that waits more
+While a bot is enabled and audible, Voice keeps the selected local speech models warm.
+Warm-up uses only cached files. For longer replies, Voice can prepare the first phrase before
+playing the introduction. One macOS audio player schedules up to three segments at a time,
+including silence between them. Heavy CPU load or a slow download can still lengthen a gap.
+A queue holds up to eight alerts. A newer alert from the same chat replaces an older one, and an alert that waits more
 than 90 seconds is dropped. Voice checks that you are at the Mac before it queues a reply, before
 it plays, and about every second while it speaks. If you are not, the speech is dropped, not saved
 for later.
@@ -148,8 +154,8 @@ for later.
   and streams 24 kHz PCM from the text-to-speech endpoint. It refuses redirects. The provider
   receives the spoken text and processes it under its own terms.
 - **What is stored:** your settings and the id, name and paired flag of each bot you switched on,
-  in Orca's plugin storage. Each spoken sentence becomes a temporary WAV file readable only by you,
-  deleted as soon as it has played.
+  in Orca's plugin storage. Audio streams to the player in memory. The macOS voice engine also
+  uses temporary WAV files in a private folder, removed after synthesis.
 - **Anyone near your Mac can hear it.** Voice skips text that looks like a password, token, key or
   code, but it cannot recognise every secret. Keep bots with sensitive conversations switched off,
   or turn **Read full replies** off.
@@ -158,7 +164,7 @@ for later.
 
 | Access | Why |
 | --- | --- |
-| Run its own code (trusted worker) | To call the Orca CLI read-only, check whether the Mac is locked or idle (`ioreg`), download and verify the engine and voices, run the speech engine in a Node process and call `say`, play audio with `afplay` and make optional ElevenLabs requests. A worker runs with your user account's access; the source is in this repository. |
+| Run its own code (trusted worker) | To call the Orca CLI read-only, check whether the Mac is locked or idle (`ioreg`), download and verify the engine and voices, run the speech engine in a Node process and call `say`, play audio with AVFoundation via a fixed `osascript` program and make optional ElevenLabs requests. A worker runs with your user account's access; the source is in this repository. |
 | `storage:own` | To remember your settings and the bots you switched on. |
 | `secrets:own` | To save, read and remove your optional ElevenLabs key in encrypted plugin storage. |
 

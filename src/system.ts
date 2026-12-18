@@ -17,9 +17,10 @@ export function parseVoices(list: string) {
   }
   return result
 }
+let available: ReturnType<typeof parseVoices> | undefined
 export async function installed() {
   if (process.platform !== 'darwin') return parseVoices('')
-  return parseVoices((await exec('/usr/bin/say', ['-v', '?'], { timeout: 5000 })).stdout)
+  return (available = parseVoices((await exec('/usr/bin/say', ['-v', '?'], { timeout: 5000 })).stdout))
 }
 export function pcm(bytes: Buffer) {
   if (!bytes.length || bytes.length % 2) throw Error('Invalid audio')
@@ -28,48 +29,62 @@ export function pcm(bytes: Buffer) {
   return { samples, sampleRate: 24000 }
 }
 export async function* systemSpeech(parts: Iterable<Sentence>, options: Options, signal: AbortSignal) {
-  const choices = await installed()
+  const choices = available ?? (await installed())
   const folder = await mkdtemp(join(tmpdir(), 'voice-'))
-  try {
-    const path = join(folder, 'system.wav')
-    for (const part of parts) {
-      signal.throwIfAborted()
-      const en = part.language === 'en'
-      const list = choices[part.language]
-      const id =
-        list.find((v) => v.id === (en ? options.macEn : options.macEs))?.id ||
-        list.find((v) => v.id === (en ? 'Samantha' : 'Mónica'))?.id ||
-        list[0]?.id
-      if (!id) throw Error('No system voice')
-      const job = exec(
-        '/usr/bin/say',
-        [
-          '-v',
-          id,
-          '-r',
-          String(Math.round(1.75 * options.speed)),
-          '-o',
-          path,
-          '--file-format=WAVE',
-          '--data-format=LEI16@24000'
-        ],
-        { signal, timeout: 30000 }
-      )
-      job.child.stdin?.on('error', () => {}).end(part.text)
-      await job
-      const wav = await readFile(path)
-      let offset = 12
-      while (offset + 8 <= wav.length) {
-        const size = wav.readUInt32LE(offset + 4)
-        if (wav.toString('ascii', offset, offset + 4) === 'data') {
-          yield { ...part, audio: pcm(wav.subarray(offset + 8, offset + 8 + size)) }
-          break
-        }
-        offset += 8 + size + (size % 2)
+  const controller = new AbortController()
+  const combined = AbortSignal.any([signal, controller.signal])
+  async function generate(part: Sentence, index: number) {
+    combined.throwIfAborted()
+    const path = join(folder, String(index % 2) + '.wav')
+    const en = part.language === 'en'
+    const list = choices[part.language]
+    const id =
+      list.find((v) => v.id === (en ? options.macEn : options.macEs))?.id ||
+      list.find((v) => v.id === (en ? 'Samantha' : 'Mónica'))?.id ||
+      list[0]?.id
+    if (!id) throw Error('No system voice')
+    const job = exec(
+      '/usr/bin/say',
+      [
+        '-v',
+        id,
+        '-r',
+        String(Math.round(1.75 * options.speed)),
+        '-o',
+        path,
+        '--file-format=WAVE',
+        '--data-format=LEI16@24000'
+      ],
+      { signal: combined, timeout: 30000 }
+    )
+    job.child.stdin?.on('error', () => {}).end(part.text)
+    await job
+    const wav = await readFile(path)
+    let offset = 12
+    while (offset + 8 <= wav.length) {
+      const size = wav.readUInt32LE(offset + 4)
+      if (wav.toString('ascii', offset, offset + 4) === 'data') {
+        return { ...part, audio: pcm(wav.subarray(offset + 8, offset + 8 + size)) }
       }
-      if (offset + 8 > wav.length) throw Error('Invalid system audio')
+      offset += 8 + size + (size % 2)
     }
+    throw Error('Invalid system audio')
+  }
+  // say startup can take longer than a short sentence at high speed.
+  // Run at most two conversions, always yielding in source order.
+  const queue: Promise<Awaited<ReturnType<typeof generate>>>[] = []
+  let index = 0
+  try {
+    for (const part of parts) {
+      const job = generate(part, index++)
+      job.catch(() => {})
+      queue.push(job)
+      if (queue.length === 2) yield await queue.shift()!
+    }
+    if (queue.length) yield await queue.shift()!
   } finally {
+    controller.abort()
+    await Promise.allSettled(queue)
     await rm(folder, { recursive: true, force: true })
   }
 }
