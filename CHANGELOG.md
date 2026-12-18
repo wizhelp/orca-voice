@@ -8,6 +8,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
+### Fixed
+
+- Track chat activity and completed turns even when previews are missing, stale or unchanged.
+  Retry incomplete transcripts after a waiting alert and suppress duplicate replies.
+- Skip leftover conjunctions on lines containing only code, paths and links.
+
+### Added
+
+- A themed panel with automatic bot discovery, per-bot tests and recent spoken lines, playback
+  controls, language previews, and presence and alert settings.
+- Optional playback of final chat responses to agent mail. Off by default.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
@@ -27,5 +41,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 - Sidebar panel with mute, skip, bot switches, full replies or alerts only, voice choice, volume,
   speed and idle limit; palette commands to skip and mute; a status bar item to mute.
 
-[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/wizhelp/orca-voice/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/wizhelp/orca-voice/releases/tag/v0.1.0

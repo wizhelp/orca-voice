@@ -86,7 +86,7 @@ export function cleanup(raw: string): string[] {
       .replace(/\s+/g, ' ')
       .replace(/\s+([.,!?])/g, '$1')
       .replace(/^[, ]+|[, ]+$/g, '')
-    if (/\p{L}/u.test(line)) clean.push(line)
+    if (/\p{L}/u.test(line) && !/^(?:(?:and|or|y|o)\b[ .,]*)+$/i.test(line)) clean.push(line)
   }
   return clean
 }

@@ -28,6 +28,7 @@ export type Notice = {
   key: string
   at: number
   text: string
+  mail?: boolean
 }
 
 const executable = '/Applications/Orca.app/Contents/Resources/bin/orca'
@@ -69,30 +70,38 @@ export function targets(rows: Row[]): Target[] {
 
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 const compact = (s: string) => s.replace(/\s+/g, ' ').trim()
-export function answerText(chat: Chat, data: Transcript) {
+function isMail(prompt: string) {
+  return /^(?:─+ From:|\[Agent mail|<orchestration)/i.test(prompt.trim())
+}
+
+export function answerText(chat: Chat, data: Transcript, includeMail = false) {
   if (data.kind !== 'chat' || data.orcaSessionId !== chat.id || data.state !== 'done') return ''
   const messages = data.entries.filter((e) => e.kind === 'message')
   const last = messages.at(-1)
-  if (last?.role !== 'assistant' || !last.text || !chat.lastSaid || !chat.lastAsked) return ''
+  if (last?.role !== 'assistant' || !last.text?.trim() || last.text.trim() === 'NO_REPLY') return ''
   const asked = messages.reverse().find((e) => e.role === 'user')?.text
-  if (
-    !asked ||
-    /^(?:─+ From:|\[Agent mail|\[automati|\[Orca|<system|<orchestration)/i.test(asked.trim())
-  )
+  // Mail also has role=user. Only the assistant's final text is eligible.
+  if (!asked || /^(?:\[automati|\[Orca|<system)/i.test(asked.trim()) || (!includeMail && isMail(asked)))
     return ''
-  if (!compact(asked).startsWith(compact(chat.lastAsked).slice(0, 120))) return ''
-  if (!compact(last.text).startsWith(compact(chat.lastSaid).slice(0, 120))) return ''
-  if (last.text.trim() === 'NO_REPLY') return ''
+  if (chat.lastAsked && !compact(asked).startsWith(compact(chat.lastAsked).slice(0, 120))) return ''
+  // lastSaid can be missing or still refer to a previous turn.
   return last.text
+}
+
+type Cursor = {
+  activity: number
+  summary: string
+  pending: boolean
+  alerted: boolean
+  turn?: string
 }
 
 // Keep hashes and timestamps only between polls. The first snapshot of a
 // bot is a baseline. No historical replies or existing items are announced.
 export class Snapshot {
-  private known = new Map<string, string>()
+  private known = new Map<string, Cursor>()
   private items = new Set<string>()
   private initialized = false
-  private pending = new Set<string>()
   private since = Date.now()
   constructor(
     private bot: Bot,
@@ -138,18 +147,29 @@ export class Snapshot {
     this.items = items
     for (const chat of data.chats as Chat[]) {
       if (chat.closed || !valid(chat.id)) continue
-      const mark = digest([chat.lastAsked, chat.lastSaid].join('\n'))
+      const summary = digest([chat.lastAsked, chat.lastSaid].join('\n'))
       const previous = this.known.get(chat.id)
-      this.known.set(chat.id, mark)
+      const changed =
+        !previous || previous.activity !== chat.lastActivityAt || previous.summary !== summary
+      if (!changed && !previous.pending) continue
+      const cursor: Cursor = {
+        activity: chat.lastActivityAt,
+        summary,
+        pending: false,
+        alerted: !!previous?.pending && previous.alerted,
+        turn: previous?.turn
+      }
+      this.known.set(chat.id, cursor)
       if (
         !this.initialized ||
-        chat.lastActivityAt < this.since ||
-        Date.now() - chat.lastActivityAt > lifetime ||
-        !chat.lastAsked
+        !Number.isFinite(cursor.activity) ||
+        cursor.activity < this.since ||
+        Date.now() - cursor.activity > lifetime
       )
         continue
-      if (previous === mark && !this.pending.has(chat.id)) continue
-      this.pending.add(chat.id)
+      // The chat index and history are separate reads. Keep retrying incomplete
+      // history, even when the preview does not change again.
+      cursor.pending = true
       const session = 'orca_session_id:' + chat.id
       const result = (await this.call(
         environment,
@@ -160,28 +180,40 @@ export class Snapshot {
         '100'
       )) as Transcript
       if (result.orcaSessionId !== chat.id || result.kind !== 'chat') {
-        this.pending.delete(chat.id)
+        cursor.pending = false
         continue
       }
       if (result.state === 'working') {
+        if (cursor.alerted) continue
         const show = await this.call(environment, 'agent', 'show', session)
         const place = show?.places?.find?.(
           (p: Transcript) => p.kind === 'chat' && p.orcaSessionId === chat.id
         )
         if (place?.state !== 'waiting' && place?.state !== 'blocked') continue
-        this.notify({ bot, kind: place.state, key: chat.id, at: chat.lastActivityAt, text: '' })
-      } else {
-        const text = answerText(chat, result)
-        if (text)
-          this.notify({
-            bot,
-            kind: text.length <= 125 && /^[^.!?]+\?$/.test(text.trim()) ? 'waiting' : 'done',
-            key: chat.id,
-            at: chat.lastActivityAt,
-            text
-          })
+        cursor.alerted = true
+        this.notify({ bot, kind: place.state, key: chat.id, at: cursor.activity, text: '' })
+        continue
       }
-      this.pending.delete(chat.id)
+      if (result.state !== 'done') continue
+      const asked = [...result.entries]
+        .reverse()
+        .find((e) => e.kind === 'message' && e.role === 'user')?.text
+      if (chat.lastAsked && asked && !compact(asked).startsWith(compact(chat.lastAsked).slice(0, 120)))
+        continue
+      const text = answerText(chat, result, true)
+      cursor.pending = false
+      if (!text || !asked) continue
+      const turn = digest(JSON.stringify([asked, text]))
+      if (cursor.turn === turn) continue
+      cursor.turn = turn
+      this.notify({
+        bot,
+        kind: text.length <= 125 && /^[^.!?]+\?$/.test(text.trim()) ? 'waiting' : 'done',
+        key: chat.id,
+        at: cursor.activity,
+        text,
+        mail: isMail(asked)
+      })
     }
     this.initialized = true
   }
@@ -203,7 +235,8 @@ export class Bots {
   }
   reset(bots: Bot[]) {
     clearInterval(this.timer)
-    for (const id of this.observers.keys()) if (!bots.some((b) => b.id === id)) this.observers.delete(id)
+    for (const id of this.observers.keys())
+      if (!bots.some((b) => b.id === id)) this.observers.delete(id)
     if (!bots.length) return
     for (const bot of bots) {
       if (this.observers.has(bot.id)) continue

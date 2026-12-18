@@ -57,7 +57,7 @@ export async function* render(sentences, settings, report, signal) {
           if (err) failed()
         })
       })
-      if (audio) yield audio
+      if (audio) yield { audio, text }
     }
   } finally {
     signal.removeEventListener('abort', stop)

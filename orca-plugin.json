@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "voice",
   "name": "Voice",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hear the Orca bots you choose read their replies aloud, and get a short spoken alert when one needs you. Local Piper voices in English and Spanish, on macOS; nothing leaves your Mac.",
   "author": {
     "name": "wizhelp",
@@ -22,8 +22,8 @@
         "id": "voice",
         "title": "Voice",
         "icon": { "path": "M3 9h4l5-4v14l-5-4H3z M16 9a5 5 0 0 1 0 6 M19 5a10 10 0 0 1 0 14" },
-        "entry": "src/panel.tsx",
-        "ui": "components"
+        "entry": "src/panel.html",
+        "ui": "html"
       }
     ],
     "statusBarItems": [
