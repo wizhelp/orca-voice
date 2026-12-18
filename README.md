@@ -45,8 +45,8 @@ For a specific release, append its tag to the repository name when installing.
 ## First run
 
 1. Open **Voice** from the speaker icon in Orca's right sidebar.
-2. Choose **Kokoro-82M** and press **Preview** beside English. The first play downloads the CPU
-   runtime, phonemizer, quantized model (92 MB) and voice (about 0.5 MB). Watch progress under **Mute all**.
+2. Open **Engine**, choose **Kokoro-82M** and press the play icon beside English.
+   The first play downloads the CPU runtime, phonemizer, quantized model (92 MB) and voice (about 0.5 MB). Watch progress under **Mute all**.
 3. Preview Spanish. It uses Piper by default and downloads its runtime and voice on first play.
    Choose a Kokoro Spanish voice to use the same runtime for both languages.
 
@@ -81,7 +81,7 @@ They are kept in `~/Library/Caches/orca-voice/v1` and only downloaded once.
 ## Switch a bot on
 
 1. Open **Voice**. Bots load automatically, including those on paired Orca servers. Press
-   **Test** on a card to hear a sample without enabling the bot.
+   the play icon on a card to hear a sample without enabling the bot.
 2. Switch on the bot you want to hear. It covers that bot's Home and every open chat it has.
 3. Ask that bot something. When its reply is complete, Voice reads it.
 
@@ -91,10 +91,14 @@ you create a bot or pair a server.
 
 ## Controls and settings
 
+Bots stay visible below the settings menu. Choose **Engine**, **Alerts** or **While you're away**
+to expand one section. Select it again or press Escape to close it. On narrow panels, hover over
+an icon to see its label.
+
 Settings persist across restarts. The panel shows the last spoken line for each enabled bot
 in memory only. Muting or switching the bot off clears it.
 
-[Local setup, light](docs/light.png) · [Cloud setup, dark](docs/dark.png)
+[Bots, light](docs/light.png) · [Engine settings, dark](docs/dark.png)
 
 | Control | What it does |
 | --- | --- |
@@ -132,6 +136,11 @@ it plays, and about every second while it speaks. If you are not, the speech is 
 for later.
 
 ## Privacy
+
+- **Bot pictures** come from local bot metadata. Voice checks the bot name and ID in
+  `~/.orca/bots/<name>/bot.json` and uses an emoji, a mascot from the installed Orca app or
+  the bot’s uploaded `avatar.png`. Voice displays these in memory and never sends them to a speech provider.
+  Paired bots and missing or unsupported pictures use a red or green robot.
 
 - **Local engines** synthesize on your Mac. Voice uses the existing Orca connection for bots
   on paired servers and downloads local models and runtimes as described above.

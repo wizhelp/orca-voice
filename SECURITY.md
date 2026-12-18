@@ -18,6 +18,9 @@ you did and what happened. We aim to reply within a week.
   directly to Orca’s encrypted secret storage, never into options or logs.
 - It reads bot chats and items through the Orca CLI, read-only, and only for bots you switch on.
   It never writes to chats, never reads terminals or screens and synthesizes locally by default.
+- To show local avatars, Voice reads the matching bot’s metadata and, for uploaded pictures,
+  its PNG. It checks the bot identity and uses fixed file locations. Paired bots use a generic
+  icon. No additional network access is needed for pictures.
 - Enabling ElevenLabs sends spoken text to `https://api.elevenlabs.io`. Voice uses a fixed
   origin, refuses redirects and displays only sanitized errors. Removing the key switches
   active cloud speech back to local playback.

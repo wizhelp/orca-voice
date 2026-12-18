@@ -57,9 +57,7 @@
         align-items: center;
         gap: 7px;
       }
-      h2 svg {
-        color: var(--tone);
-      }
+
       small,
       p {
         font-size: 12px;
@@ -129,144 +127,209 @@
       .end {
         margin-left: auto;
       }
-      .card,
-      header {
-        border-radius: var(--radius);
-        background: var(--surface);
-        border: 1px solid var(--line);
-        padding: 11px;
-      }
       header {
         --tone: var(--green);
-        padding: 12px;
-        gap: 10px;
-      }
-      header,
-      .chip,
-      .tile {
-        color: var(--tone);
-        background: color-mix(in srgb, var(--tone) 9%, var(--orca-background));
-        border-color: color-mix(in srgb, var(--tone) 31%, var(--line));
+        gap: 9px;
+        padding: 2px 0 6px;
       }
       header .grow {
-        min-width: 98px;
+        min-width: 90px;
       }
-      header button {
-        color: var(--ink);
+      header > svg {
+        width: 20px;
+        height: 20px;
+        color: var(--tone);
       }
-      .tile {
-        display: grid;
-        place-items: center;
-        width: 32px;
-        height: 32px;
-        border-radius: calc(var(--radius) * 0.8);
-        flex: none;
-      }
-      header .tile {
-        width: 37px;
-        height: 37px;
-        background: var(--tone);
-        color: var(--orca-background);
-      }
-      header svg {
-        width: 21px;
-        height: 21px;
+      header p {
+        overflow-wrap: anywhere;
       }
       button svg {
         width: 14px;
         height: 14px;
       }
-      #mute {
-        background: #bc273e;
-        color: white;
-        border: 1px solid transparent;
-        min-height: 34px;
-        padding-inline: 12px;
-      }
       #mute.resume {
-        background: #09754b;
+        color: var(--green);
       }
       #notice:not(:empty),
-      #error:not(:empty) {
-        margin-top: 8px;
+      #error:not(:empty),
+      #warning:not(:empty),
+      #sending:not(:empty) {
+        margin-top: 6px;
         overflow-wrap: anywhere;
       }
       #error {
         color: var(--red);
       }
-      section {
-        margin-top: 17px;
+      #sending {
+        color: var(--gold);
+      }
+      nav {
+        display: flex;
+        gap: 2px;
+        border-bottom: 1px solid var(--line);
+        margin: 6px 0 10px;
+        overflow-x: auto;
+      }
+      nav button {
+        border: 0;
+        border-radius: 0;
+        border-bottom: 2px solid transparent;
+        background: none;
+        color: var(--muted);
+        font: inherit;
+        padding: 6px 9px 7px;
+      }
+      nav button:focus-visible {
+        outline-offset: -2px;
+      }
+      nav button:hover:enabled {
+        color: var(--ink);
+        border-color: transparent;
+      }
+      nav button[aria-expanded='true'],
+      nav button[aria-expanded='true']:hover:enabled {
+        color: var(--ink);
+        border-bottom-color: var(--orca-primary, var(--blue));
+        font-weight: 600;
+      }
+      @container (max-width: 560px) {
+        nav button {
+          padding-inline: 7px;
+        }
+        nav:has([aria-expanded='true']) [aria-expanded='false'] span {
+          display: none;
+        }
+      }
+      @container (max-width: 310px) {
+        nav [aria-expanded='false'] span {
+          display: none;
+        }
+      }
+      .settings {
+        padding: 4px 1px 14px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 12px;
       }
       .title {
-        margin-bottom: 7px;
+        margin: 12px 0 8px;
       }
-      .chip {
-        border: 1px solid color-mix(in srgb, var(--tone) 26%, transparent);
-        font-size: 11px;
-        font-weight: 600;
-        line-height: 1.6;
-        border-radius: 999px;
-        padding: 1px 8px;
+      #count {
+        color: var(--muted);
+        font-size: 12px;
       }
       #bots {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
         gap: 7px;
-        margin: 9px 0;
       }
       .bot {
         --tone: var(--red);
-        border-left: 3px solid var(--tone);
-        padding: 10px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 10px 12px;
+        gap: 10px;
       }
       .bot.on {
         --tone: var(--green);
       }
+      .portrait {
+        width: 32px;
+        height: 32px;
+        display: grid;
+        place-items: center;
+        flex: none;
+        color: var(--tone);
+        font-size: 23px;
+      }
+      .portrait svg {
+        width: 23px;
+        height: 23px;
+      }
+      .portrait img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 6px;
+      }
+      .portrait:has(img, span) svg {
+        display: none;
+      }
       .name {
         overflow-wrap: anywhere;
-        font-weight: 650;
+        font-weight: 600;
       }
       .location {
-        font-weight: 450;
         font-size: 11px;
       }
       .switch {
+        flex: none;
+        width: 38px;
+        height: 24px;
+        min-height: 24px;
+        padding: 3px;
+        border: 0;
         border-radius: 99px;
-        color: white;
-        background: #bc273e;
-        border: none;
-        font-size: 11px;
-        letter-spacing: 0.04em;
-        min-width: 63px;
-        font-weight: 750;
+        background: #b52239;
+        justify-content: flex-start;
       }
       .switch::before {
         content: '';
         border-radius: 50%;
-        width: 14px;
-        height: 14px;
+        width: 18px;
+        height: 18px;
         background: white;
       }
       .switch[aria-checked='true'] {
-        background: #09754b;
+        background: #087347;
+        justify-content: flex-end;
       }
-      .switch[aria-checked='true']::before {
-        order: 2;
+      html.dark .switch {
+        background: #ff8995;
+      }
+      html.dark .switch[aria-checked='true'] {
+        background: #57dd9c;
+      }
+      html.dark .switch::before {
+        background: #191a20;
+      }
+      @media (forced-colors: active) {
+        .switch {
+          border: 1px solid ButtonText;
+        }
+        .switch::before {
+          background: ButtonText;
+        }
       }
       .line {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      .last {
-        margin-top: 7px;
+      .line:not(:empty) {
+        margin-top: 3px;
       }
-      .last button {
-        color: var(--blue);
-        min-height: 28px;
+      .play,
+      #refresh {
+        flex: none;
+        width: 31px;
+        padding: 0;
+        background: transparent;
+        color: var(--ink);
       }
-      #voice {
-        --tone: var(--purple);
+      .play svg {
+        fill: currentColor;
+        width: 15px;
+        height: 15px;
+      }
+      .bot .play,
+      #refresh {
+        border-color: transparent;
+        color: var(--muted);
+      }
+      .bot .play:hover:enabled,
+      #refresh:hover:enabled {
+        background: var(--surface);
+        color: var(--ink);
       }
       #engine,
       #key {
@@ -318,9 +381,7 @@
         min-width: 0;
         flex: 1;
       }
-      .voice button {
-        color: var(--purple);
-      }
+
       .voice .row {
         margin-top: 4px;
       }
@@ -346,24 +407,6 @@
       .hint {
         margin-top: 8px;
       }
-      .pair {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-        gap: 0 10px;
-      }
-      .pair .card {
-        height: 100%;
-        margin: 0;
-      }
-      .pair h2 {
-        margin-bottom: 9px;
-      }
-      #away {
-        --tone: var(--gold);
-      }
-      #alerts {
-        --tone: var(--blue);
-      }
       #away select {
         flex: 1;
         min-width: 0;
@@ -375,19 +418,13 @@
         header button {
           flex: 1;
         }
-        .bot .tile {
-          display: none;
-        }
-        .voice button span {
-          display: none;
-        }
       }
     </style>
   </head>
   <body>
     <main>
       <header>
-        <div class="tile" data-icon="wave"></div>
+        <i data-icon="wave"></i>
         <div class="grow" role="status">
           <h1 id="status">Loading…</h1>
           <p id="detail"></p>
@@ -399,136 +436,168 @@
       </header>
       <p id="notice" role="status"></p>
       <p id="error" role="alert"></p>
-      <section style="--tone: var(--blue)">
-        <div class="row title">
-          <h2><i data-icon="bot"></i>Bots</h2>
-          <span class="chip" id="count"></span
-          ><button class="end" id="refresh"><i data-icon="refresh"></i>Refresh</button>
+      <p id="warning" role="status"></p>
+      <p id="sending"></p>
+      <nav aria-label="Voice settings">
+        <button
+          id="show-voice"
+          aria-controls="voice"
+          aria-expanded="false"
+          aria-label="Engine"
+          title="Engine"
+        >
+          <i data-icon="mic"></i><span>Engine</span>
+        </button>
+        <button
+          id="show-alerts"
+          aria-controls="alerts"
+          aria-expanded="false"
+          aria-label="Alerts"
+          title="Alerts"
+        >
+          <i data-icon="bell"></i><span>Alerts</span>
+        </button>
+        <button
+          id="show-away"
+          aria-controls="away"
+          aria-expanded="false"
+          aria-label="While you're away"
+          title="While you're away"
+        >
+          <i data-icon="moon"></i><span>While you're away</span>
+        </button>
+      </nav>
+      <section class="settings" id="voice" aria-labelledby="show-voice" hidden>
+        <div class="row">
+          <label for="engine">Engine</label>
+          <select id="engine">
+            <option value="kokoro">Kokoro-82M · Recommended</option>
+            <option value="mac">macOS · System voices</option>
+            <option value="piper">Piper · Local</option>
+            <option value="eleven">ElevenLabs · Cloud</option>
+          </select>
         </div>
-        <p>Turn on a bot to hear its Home and open chats.</p>
+        <p id="engine-note"></p>
+        <div id="cloud" hidden>
+          <p id="cloud-note">
+            <strong>Text is sent to ElevenLabs</strong> when enabled, including previews and bot names.
+            Usage may cost credits.
+          </p>
+          <div class="row" id="connect-row">
+            <input
+              id="key"
+              type="password"
+              aria-label="ElevenLabs API key"
+              placeholder="ElevenLabs API key"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="connect">Save key</button>
+          </div>
+          <p class="hint" id="connection" role="status"></p>
+          <div class="row wrap">
+            <button id="reload">Refresh voices</button>
+            <button id="forget">Remove key</button>
+            <button id="use">Enable ElevenLabs</button>
+          </div>
+        </div>
+        <div class="voices" id="voices">
+          <div class="voice">
+            <label for="en">English</label>
+            <div class="row">
+              <select id="en">
+                <option value="en_US-ljspeech-high">US · LJ Speech · High</option>
+                <option value="en_GB-cori-high">UK · Cori · High</option>
+                <option value="en_US-kristin-medium">US · Kristin · Medium</option>
+                <option value="en_US-ljspeech-medium">US · LJ Speech · Medium</option></select
+              ><button
+                id="preview-en"
+                class="play"
+                title="Play a test"
+                aria-label="Play a test"
+                aria-description="English voice"
+              >
+                <i data-icon="play"></i>
+              </button>
+            </div>
+          </div>
+          <div class="voice">
+            <label for="es">Spanish</label>
+            <div class="row">
+              <select id="es">
+                <option value="es_ES-davefx-medium">Spain · DaveFX · Medium</option>
+                <option value="es_MX-ald-medium">Mexico · ALD · Medium</option></select
+              ><button
+                id="preview-es"
+                class="play"
+                title="Play a test"
+                aria-label="Play a test"
+                aria-description="Spanish voice"
+              >
+                <i data-icon="play"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="control">
+          <label for="speed">Speed</label
+          ><input id="speed" type="range" min="60" max="160" step="5" /><output for="speed"></output>
+        </div>
+        <div class="control">
+          <label for="volume">Volume</label
+          ><input id="volume" type="range" min="0" max="100" step="5" /><output for="volume"></output>
+        </div>
+      </section>
+
+      <section class="settings" id="alerts" aria-labelledby="show-alerts" hidden>
+        <div class="row">
+          <strong class="grow" id="read-label">Read full replies</strong
+          ><button class="switch" role="switch" id="read" aria-labelledby="read-label"></button>
+        </div>
+        <p class="hint">Turn off for short alerts only. Avoid sensitive chats.</p>
+        <div class="row hint">
+          <strong class="grow" id="mail-label">Agent mail replies</strong
+          ><button class="switch" role="switch" id="mail" aria-labelledby="mail-label"></button>
+        </div>
+        <p class="hint">Include bot replies to other agents.</p>
+      </section>
+      <section class="settings" id="away" aria-labelledby="show-away" hidden>
+        <div class="row wrap">
+          <label for="idle">Silence after</label
+          ><select id="idle">
+            <option value="30">30 seconds</option>
+            <option value="60">1 minute</option>
+            <option value="300">5 minutes</option>
+            <option value="900">15 minutes</option>
+          </select>
+        </div>
+        <p class="hint">Always silent when locked. Missed replies stay silent.</p>
+      </section>
+      <section aria-labelledby="bots-heading">
+        <div class="row title">
+          <h2 id="bots-heading">Bots</h2>
+          <span id="count"></span>
+          <button class="end" id="refresh" title="Refresh bots" aria-label="Refresh bots">
+            <i data-icon="refresh"></i>
+          </button>
+        </div>
         <div id="bots"></div>
+        <p class="hint">Turn on a bot to hear its Home and open chats.</p>
       </section>
       <template id="bot">
-        <article class="card bot">
-          <div class="row">
-            <div class="tile" data-icon="bot"></div>
-            <div class="grow">
-              <div class="name"></div>
-              <p class="location"></p>
-            </div>
-            <button class="switch" role="switch"></button>
+        <article class="row bot">
+          <div class="portrait" data-icon="bot" aria-hidden="true"></div>
+          <div class="grow">
+            <div class="name"></div>
+            <p class="location"></p>
+            <p class="line"></p>
           </div>
-          <div class="row last">
-            <p class="line grow"></p>
-            <button><i data-icon="play"></i>Test</button>
-          </div>
+          <button class="play" title="Play a test" aria-label="Play a test">
+            <i data-icon="play"></i>
+          </button>
+          <button class="switch" role="switch" aria-checked="false"></button>
         </article>
       </template>
-      <section id="voice">
-        <h2 class="title"><i data-icon="mic"></i>Voice</h2>
-        <div class="card">
-          <div class="row">
-            <label for="engine">Engine</label>
-            <select id="engine">
-              <option value="kokoro">Kokoro-82M · Recommended</option>
-              <option value="mac">macOS · System voices</option>
-              <option value="piper">Piper · Local</option>
-              <option value="eleven">ElevenLabs · Cloud</option>
-            </select>
-          </div>
-          <p id="engine-note"></p>
-          <div id="cloud" hidden>
-            <p id="cloud-note">
-              <strong>Text is sent to ElevenLabs</strong> when enabled, including previews and bot
-              names. Usage may cost credits.
-            </p>
-            <div class="row" id="connect-row">
-              <input
-                id="key"
-                type="password"
-                aria-label="ElevenLabs API key"
-                placeholder="ElevenLabs API key"
-                autocomplete="off"
-                spellcheck="false"
-              />
-              <button id="connect">Save key</button>
-            </div>
-            <p class="hint" id="connection" role="status"></p>
-            <div class="row wrap">
-              <button id="reload">Refresh voices</button>
-              <button id="forget">Remove key</button>
-              <button id="use">Enable ElevenLabs</button>
-            </div>
-          </div>
-          <div class="voices" id="voices">
-            <div class="voice">
-              <label for="en">English</label>
-              <div class="row">
-                <select id="en">
-                  <option value="en_US-ljspeech-high">US · LJ Speech · High</option>
-                  <option value="en_GB-cori-high">UK · Cori · High</option>
-                  <option value="en_US-kristin-medium">US · Kristin · Medium</option>
-                  <option value="en_US-ljspeech-medium">US · LJ Speech · Medium</option></select
-                ><button id="preview-en" aria-label="Preview English">
-                  <i data-icon="play"></i><span>Preview</span>
-                </button>
-              </div>
-            </div>
-            <div class="voice">
-              <label for="es">Spanish</label>
-              <div class="row">
-                <select id="es">
-                  <option value="es_ES-davefx-medium">Spain · DaveFX · Medium</option>
-                  <option value="es_MX-ald-medium">Mexico · ALD · Medium</option></select
-                ><button id="preview-es" aria-label="Preview Spanish">
-                  <i data-icon="play"></i><span>Preview</span>
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="control">
-            <label for="speed">Speed</label
-            ><input id="speed" type="range" min="60" max="160" step="5" /><output for="speed"></output>
-          </div>
-          <div class="control">
-            <label for="volume">Volume</label
-            ><input id="volume" type="range" min="0" max="100" step="5" /><output for="volume"></output>
-          </div>
-          <p id="warning" role="status"></p>
-        </div>
-      </section>
-      <div class="pair">
-        <section id="alerts">
-          <div class="card">
-            <h2><i data-icon="bell"></i>Alerts</h2>
-            <div class="row">
-              <strong class="grow" id="read-label">Read full replies</strong
-              ><button class="switch" role="switch" id="read" aria-labelledby="read-label"></button>
-            </div>
-            <p class="hint">Turn off for short alerts only. Avoid sensitive chats.</p>
-            <div class="row hint">
-              <strong class="grow" id="mail-label">Agent mail replies</strong
-              ><button class="switch" role="switch" id="mail" aria-labelledby="mail-label"></button>
-            </div>
-            <p class="hint">Include bot replies to other agents.</p>
-          </div>
-        </section>
-        <section id="away">
-          <div class="card">
-            <h2><i data-icon="moon"></i>While you’re away</h2>
-            <div class="row wrap">
-              <label for="idle">Silence after</label
-              ><select id="idle">
-                <option value="30">30 seconds</option>
-                <option value="60">1 minute</option>
-                <option value="300">5 minutes</option>
-                <option value="900">15 minutes</option>
-              </select>
-            </div>
-            <p class="hint">Always silent when locked. Missed replies stay silent.</p>
-          </div>
-        </section>
-      </div>
     </main>
     <script type="module" src="./panel.ts"></script>
   </body>

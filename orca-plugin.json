@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "voice",
   "name": "Voice",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Hear the Orca bots you choose read their replies aloud, and get a short spoken alert when one needs you. Local Kokoro, Piper and system voices on macOS, with optional ElevenLabs streaming.",
   "author": {
     "name": "wizhelp",

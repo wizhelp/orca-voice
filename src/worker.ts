@@ -282,6 +282,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
   orca.panels.handle('voice.account', async () => account(await getKey()))
   orca.panels.handle('voice.present', () => mac.present(options.idle))
   orca.panels.handle('voice.state', state)
+  orca.panels.handle('voice.avatar', ({ id }) => bots.picture(id))
   orca.panels.handle('voice.bots', async () => {
     directory = await bots.list()
     return directory
