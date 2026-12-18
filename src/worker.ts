@@ -1,5 +1,5 @@
 import { voices } from './piper/assets.mjs'
-import { Bots, type Notice, type Read } from './bots'
+import { Bots, replyIssues, type ReplyIssue, type Notice, type Read } from './bots'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { styles, defaults, type Bot, type Options, type Action } from './protocol'
 import { platform, type Platform } from './mac'
@@ -54,7 +54,7 @@ function validate(input: Partial<Options>): Options {
   }
 }
 
-export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
+export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read, synthesize = speech) {
   const saved = ((await orca.storage.get('options')) ?? {}) as Partial<Options>
   // Preserve a previous Piper setup, including the user's selected rate.
   let options = validate(saved.engine === undefined && saved.en ? { ...saved, engine: 'piper' } : saved)
@@ -75,7 +75,12 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
   )
   const bots = new Bots(
     handle,
-    () => report('Bot unavailable. Refresh the bot list and check the connection.'),
+    (issue) => {
+      if (!issue) return report('Bot unavailable. Refresh the bot list and check the connection.')
+      const message = replyIssues[issue]
+      orca.log(message)
+      report(message)
+    },
     read
   )
   let directory: Bot[] = []
@@ -96,8 +101,15 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
     queue.cancel()
   }
   const audible = () => !options.muted && options.volume > 0
-  async function speak(parts: Iterable<Sentence>, signal: AbortSignal, at: number, bot?: Bot) {
-    warning = ''
+  async function speak(
+    parts: Iterable<Sentence>,
+    signal: AbortSignal,
+    at: number,
+    bot?: Bot,
+    reason?: ReplyIssue
+  ) {
+    warning = reason ? 'Short alert only. ' + replyIssues[reason] : ''
+    if (warning) orca.log(warning)
     let completed = 0
     active = bot?.name || 'Preview'
     report('Preparing speech')
@@ -126,12 +138,12 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
     let failure = false
     let started = false
     try {
-      for await (const { audio, text, pause } of speech(
+      for await (const { audio, text, pause } of synthesize(
         parts,
         options,
         report,
         (s) => {
-          warning = s
+          warning = [warning, s].filter(Boolean).join(' ')
           report(status)
         },
         combined,
@@ -181,7 +193,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
     }
   }
 
-  async function handle({ bot, kind, key, at, text, mail }: Notice) {
+  async function handle({ bot, kind, key, at, text, mail, fallback }: Notice) {
     if (mail && !options.mail) return
     if (!audible() || !Number.isFinite(at) || Date.now() - at > lifetime) return
     if (!(await mac.present(options.idle))) {
@@ -198,7 +210,11 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
           return
         }
         signal.throwIfAborted()
-        await speak(announcement(bot.name, kind, options.readReplies ? text : ''), signal, at, bot)
+        let reason = options.readReplies ? fallback : undefined
+        const parts = announcement(bot.name, kind, options.readReplies ? text : '', () => {
+          reason = 'filtered'
+        })
+        await speak(parts, signal, at, bot, reason)
       }
     })
   }

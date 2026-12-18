@@ -26,6 +26,11 @@ export function language(text: string, fallback: Language = 'en'): Language {
 
 const sensitive =
   /(?:password|passwd|passphrase|contrase[ñn]a|credencial|credential|secret|token|clave|api[ _-]?key|private[ _-]?key|bearer|authorization|cookie|recovery phrase|seed phrase|one.time|verification code|código de acceso|\bpin\b|\botp\b|BEGIN [A-Z ]*KEY|(?:sk|ghp|github_pat|xox\w|AKIA)[_-][\w-]+|\S+@\S+|\d{5,}|[A-Za-z0-9+_-]{24,}(?![a-z]))/i
+// Remove complete address tokens before the conservative credential check.
+// Unrecognised @ tokens and other credential markers still suppress the line.
+const address =
+  /(?<!\S)[<(*\[]*[\p{L}\d._%+-]+@(?:[\p{L}\d-]+\.)+[\p{L}]{2,}[>)*\]]*(?=[.,;:!?]?(?:\s|$))/gu
+
 const command =
   /^(?:[$%>]\s|(?:sudo|git|gh|npm|npx|pnpm|yarn|bun|node|python\d*|curl|wget|bash|zsh|sh|cd|ls|rm|cp|mv|mkdir|chmod|cat|echo|docker|brew|cargo|make|pip|orca(?= (?:plugin|agent|bot|terminal|orchestration)\b)|export|import|const|let|var|function|class|select .* from)\s)/i
 
@@ -53,6 +58,9 @@ export function cleanup(raw: string, pauses: number[] = []): string[] {
       redactNext = false
       continue
     }
+    const redacted = line.replace(address, ' ')
+    if (redacted !== line && /(?:[:=]| is| es)\s*$/i.test(line)) redactNext = true
+    line = redacted
     if (sensitive.test(line.replace(/(?:https?:\/\/|www\.)\S+|\S*[\\/]\S*|\b[\da-f]{7,}\b/gi, ' '))) {
       redactNext = /(?:[:=]| is| es)\s*$/i.test(line)
       continue
@@ -130,9 +138,10 @@ export function speaker(name: string) {
     : 'Orca'
 }
 
-export function announcement(name: string, state: string, body: string) {
+export function announcement(name: string, state: string, body: string, filtered?: () => void) {
   const pauses: number[] = []
   const rows = cleanup(body, pauses)
+  if (state === 'done' && body && !rows.length) filtered?.()
   if (state === 'item' || state === 'waiting' || state === 'blocked') {
     const question = rows.filter((s) => s.length <= 125 && /^[^.!?]+\?$/.test(s)).pop()
     if (question) {

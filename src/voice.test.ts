@@ -334,3 +334,164 @@ test('mail requires opt-in and never speaks prompts, tool output or NO_REPLY', (
     ['First.', 'Last.']
   )
 })
+
+// Synthetic addresses only. The address itself must never reach an engine.
+const address = ['sample+reports', 'example.invalid'].join('@')
+const paragraph = 'The review is complete. I notified ' + address + '. All checks passed.'
+
+test('redacts addresses without losing prose and keeps credential lines private', () => {
+  assert.deepEqual(cleanup(paragraph), ['The review is complete. I notified. All checks passed.'])
+  assert.deepEqual(cleanup('Listo. <' + address + '> Todo va bien.'), ['Listo. Todo va bien.'])
+  assert.deepEqual(cleanup(address), [])
+  assert.deepEqual(cleanup(address + ':\nprivate value\nDone.'), ['Done.'])
+  assert.deepEqual(cleanup('Password for ' + address + ':\nprivate value\nDone.'), ['Done.'])
+  assert.deepEqual(cleanup('Keep this p@ssphrase private.'), [])
+  assert.deepEqual(cleanup('Token: something ' + address), [])
+})
+
+const pairedBot = { ...bot, paired: true }
+const pairedRow = { ...pairedBot, server: { on: 'paired' } }
+function pairedHistory(history: () => unknown, done = true) {
+  const calls: string[] = []
+  const notices: Notice[] = []
+  const issues: string[] = []
+  const current = { ...chat, lastSaid: 'Earlier reply' }
+  const read: Read = async (env, command, method, ...args) => {
+    calls.push(env + ' ' + command + ' ' + method)
+    if (method === 'list') return { bots: [pairedRow] }
+    if (method === 'item') return { botId: id, items: [] }
+    if (method === 'chats') return { bot: bot.name, chats: [current] }
+    assert.equal(args[0], 'orca_session_id:' + session)
+    if (method === 'show')
+      return { places: [{ kind: 'chat', orcaSessionId: session, state: done ? 'done' : 'working' }] }
+    return history()
+  }
+  const monitor = new Snapshot(
+    pairedBot,
+    read,
+    (n) => notices.push(n),
+    (issue) => issues.push(issue)
+  )
+  const poll = () => monitor.poll(pairedRow.server.on)
+  function change(preview = 'New preview') {
+    current.lastActivityAt = Date.now() + 1
+    current.lastSaid = preview
+  }
+  return { calls, read, notices, issues, poll, change }
+}
+
+test('paired history retries a delayed final message and speaks the full reply once', async () => {
+  let attempt = 0
+  const fixture = pairedHistory(() => {
+    if (++attempt === 1) throw Error('temporary')
+    if (attempt === 2) return { ...answer, entries: [] }
+    return { ...answer, entries: [answer.entries[0], { ...answer.entries[2], text: paragraph }] }
+  })
+  await fixture.poll()
+  fixture.change('The review')
+  for (let i = 0; i < 4; i++) await fixture.poll()
+  assert.equal(fixture.notices.length, 1)
+  assert.deepEqual(fixture.issues, [])
+  const n = fixture.notices[0]
+  assert.equal(n.text, paragraph)
+  assert.deepEqual(
+    [...announcement(n.bot.name, n.kind, n.text)].map((p) => p.text),
+    ['Builder replied.', 'The review is complete.', 'I notified.', 'All checks passed.']
+  )
+})
+
+test('paired fallback requires a fresh preview and confirmed completion and never reads the preview', async () => {
+  for (const failure of ['failed', 'incomplete']) {
+    const f = pairedHistory(() => {
+      if (failure === 'failed') throw Error('private failure details')
+      return { ...answer, entries: [] }
+    })
+    await f.poll()
+    f.change()
+    for (let i = 0; i < 5; i++) await f.poll()
+    assert.deepEqual(
+      f.notices.map((n) => [n.text, n.fallback]),
+      [['', failure]]
+    )
+    assert(f.calls.every((c) => c.startsWith('paired ')))
+  }
+  for (const [fresh, done] of [
+    [false, true],
+    [true, false]
+  ]) {
+    const f = pairedHistory(() => {
+      throw Error('private failure details')
+    }, done)
+    await f.poll()
+    f.change(fresh ? 'Fresh' : 'Earlier reply')
+    for (let i = 0; i < 4; i++) await f.poll()
+    assert.deepEqual(f.notices, [])
+    assert.deepEqual(f.issues, ['failed'])
+  }
+})
+
+test('paired mismatches, automation and NO_REPLY never trigger a short alert', async () => {
+  for (const result of [
+    { ...answer, orcaSessionId: id },
+    { ...answer, entries: [{ ...answer.entries[0], text: 'Wrong turn' }, answer.entries[2]] },
+    { ...answer, entries: [{ ...answer.entries[0], text: '[automation] Run' }, answer.entries[2]] },
+    { ...answer, entries: [answer.entries[0], { ...answer.entries[2], text: 'NO_REPLY' }] }
+  ]) {
+    const f = pairedHistory(() => result)
+    await f.poll()
+    f.change()
+    for (let i = 0; i < 4; i++) await f.poll()
+    assert.deepEqual(f.notices, [])
+  }
+})
+
+test('worker routes the paired bot through its environment and explains short alerts without leaking text', async () => {
+  const text = 'Password: hidden'
+  const f = pairedHistory(() => ({
+    ...answer,
+    entries: [answer.entries[0], { ...answer.entries[2], text }]
+  }))
+  const spoken: string[] = []
+  const host = mockHost({ storage: { options: { bots: [pairedBot], readReplies: true } } })
+  const live = await mountWorker(
+    {
+      default: (orca: OrcaWorkerApi) =>
+        worker.start(
+          orca,
+          {
+            present: async () => true,
+            play: async () => {}
+          },
+          f.read,
+          async function* (parts) {
+            for (const p of parts) spoken.push(p.text)
+          }
+        ),
+      deactivate: worker.deactivate
+    },
+    { host }
+  )
+  try {
+    await new Promise((resolve) => setImmediate(resolve))
+    f.change()
+    // Updating settings also starts an immediate poll, without waiting for the timer.
+    await live.request('voice.action', { type: 'update', values: { volume: 40 } })
+    await new Promise((resolve) => setImmediate(resolve))
+    const result = await live.request('voice.state')
+    assert.deepEqual(f.calls, [
+      'local bot list',
+      'paired bot item',
+      'paired bot chats',
+      'paired bot item',
+      'paired bot chats',
+      'paired agent read'
+    ])
+    assert.deepEqual(spoken, ['Builder replied.'])
+    assert.match(result.warning || '', /Short alert only.*filtering/)
+    assert(live.logs.includes(result.warning!))
+    assert(!JSON.stringify(live.logs).includes(text))
+    assert(!JSON.stringify(live.logs).includes(bot.name))
+  } finally {
+    await live.deactivate()
+  }
+})
