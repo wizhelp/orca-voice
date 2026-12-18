@@ -1,4 +1,3 @@
-// Adapted from an earlier MIT-licensed project. See THIRD_PARTY_NOTICES.md.
 import { readFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import { parseTokens, parseVoiceConfig, voiceFiles } from "./files.mjs";

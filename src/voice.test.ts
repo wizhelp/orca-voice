@@ -253,7 +253,7 @@ test('off by default, per-bot selection and global mute persist without any agen
     if (method === 'item') return { botId: id, items: [] }
     return { bot: bot.name, chats: [] }
   }
-  const host = mockHost()
+  const host = mockHost({ storage: { options: { es: 'es_retired' } } })
   const main = {
     default: (orca: OrcaWorkerApi) =>
       worker.start(
@@ -270,6 +270,8 @@ test('off by default, per-bot selection and global mute persist without any agen
   }
   const live = await mountWorker(main, { host })
   assert.deepEqual((await live.request('voice.state')).options.bots, [])
+  assert.equal((await live.request('voice.state')).options.es, 'es_ES-davefx-medium')
+  assert.equal(Object.keys(voices).filter((v) => v.startsWith('es_')).length, 2)
   assert.deepEqual(await live.request('voice.bots'), [bot])
   const toggle = { type: 'toggle' as const, id }
   assert.deepEqual((await live.request('voice.action', toggle)).options.bots, [bot])
@@ -278,4 +280,57 @@ test('off by default, per-bot selection and global mute persist without any agen
   assert.deepEqual((await live.request('voice.action', toggle)).options.bots, [])
   assert.deepEqual(live.refusals, [])
   await live.deactivate()
+})
+
+test('activity without changed previews retries unknown and waiting turns, then speaks the final answer once', async () => {
+  const notices: Notice[] = []
+  const observed = { ...chat, lastSaid: 'An older reply', lastActivityAt: Date.now() - 100 }
+  let state: string | undefined
+  const poll = new Snapshot(
+    bot,
+    async (_, command, method) => {
+      if (method === 'item') return { botId: id, items: [] }
+      if (method === 'chats') return { bot: bot.name, chats: [observed] }
+      if (method === 'show')
+        return { places: [{ kind: 'chat', orcaSessionId: session, state: 'waiting' }] }
+      return { ...answer, state }
+    },
+    (n) => notices.push(n)
+  )
+  await poll.poll('local')
+  observed.lastActivityAt = Date.now()
+  await poll.poll('local')
+  state = 'working'
+  await poll.poll('local')
+  await poll.poll('local')
+  state = 'done'
+  await poll.poll('local')
+  observed.lastActivityAt++
+  observed.lastSaid = 'Ready'
+  await poll.poll('local')
+  assert.deepEqual(
+    notices.map((n) => n.kind),
+    ['waiting', 'done']
+  )
+  assert.equal(notices[1].text, answer.entries[2].text)
+})
+
+test('mail requires opt-in and never speaks prompts, tool output or NO_REPLY', () => {
+  const prompt = '──── From: Sample'
+  const data = {
+    ...answer,
+    entries: [{ kind: 'message', role: 'user', text: prompt }, answer.entries[1], answer.entries[2]]
+  }
+  const row = { ...chat, lastAsked: prompt, lastSaid: undefined }
+  assert.equal(answerText(row, data), '')
+  assert.equal(answerText(row, data, true), answer.entries[2].text)
+  const silent = {
+    ...data,
+    entries: [...data.entries, { kind: 'message', role: 'assistant', text: 'NO_REPLY' }]
+  }
+  assert.equal(answerText(row, silent, true), '')
+  assert.deepEqual(
+    cleanup('First.\n\x60source()\x60 and /tmp/example and https://example.invalid\nLast.'),
+    ['First.', 'Last.']
+  )
 })

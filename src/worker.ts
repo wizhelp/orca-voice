@@ -4,7 +4,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { defaults, type Bot, type Options, type Action } from './protocol'
 import { platform, type Platform } from './mac'
 import { render } from './piper/index.mjs'
-import { announcement, type Sentence } from './text'
+import { speaker, announcement, type Sentence } from './text'
 import { lifetime, Queue } from './queue'
 
 let dispose = () => {}
@@ -19,6 +19,7 @@ function validate(input: Partial<Options>): Options {
   const num = (n: unknown, min: number, max: number, fallback: number) =>
     typeof n === 'number' && n >= min && n <= max ? n : fallback
   return {
+    mail: input.mail === true,
     muted: input.muted === true,
     readReplies: input.readReplies !== false,
     volume: num(input.volume, 0, 100, defaults.volume),
@@ -41,9 +42,13 @@ function validate(input: Partial<Options>): Options {
 }
 
 export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
-  let options = validate(((await orca.storage.get('options')) ?? {}) as Partial<Options>)
+  const saved = ((await orca.storage.get('options')) ?? {}) as Partial<Options>
+  let options = validate(saved)
+  if (saved.es && saved.es !== options.es) await orca.storage.set('options', options)
   let status = 'Ready'
-  const state = () => ({ options, status })
+  const last = new Map<string, string>()
+  let active = ''
+  const state = () => ({ options, status, active, last: Object.fromEntries(last) })
   function report(message: string) {
     status = message
     orca.panels.post('voice.changed', state())
@@ -75,7 +80,10 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
     queue.cancel()
   }
   const audible = () => !options.muted && options.volume > 0
-  async function speak(parts: Iterable<Sentence>, signal: AbortSignal, at: number) {
+  async function speak(parts: Iterable<Sentence>, signal: AbortSignal, at: number, bot?: Bot) {
+    let completed = 0
+    active = bot?.name || 'Preview'
+    report('Preparing speech')
     const controller = new AbortController()
     const combined = AbortSignal.any([signal, controller.signal])
     let checking = false
@@ -101,7 +109,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
     let failure = false
     let started = false
     try {
-      for await (const audio of render(parts, options, report, combined)) {
+      for await (const { audio, text } of render(parts, options, report, combined)) {
         await played
         await check()
         if (!started && Date.now() - at > lifetime) {
@@ -111,32 +119,48 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
         if (!audible()) return
         started = true
         if (status !== 'Speaking') report('Speaking')
-        played = mac.play(audio, options.volume, combined).catch(() => {
-          if (!combined.aborted) {
-            failure = true
-            controller.abort()
-          }
-        })
+        played = mac
+          .play(audio, options.volume, combined)
+          .then(() => {
+            if (combined.aborted) return
+            completed++
+            if (bot && options.bots.some((b) => b.id === bot.id)) {
+              last.set(bot.id, text.slice(0, 120))
+              report('Speaking')
+            }
+          })
+          .catch(() => {
+            if (!combined.aborted) {
+              failure = true
+              controller.abort()
+            }
+          })
       }
       await played
-      if (!combined.aborted) report('Finished')
+      if (!combined.aborted) {
+        orca.log('Playback complete · ' + completed + ' segments')
+        report('Finished')
+      }
     } catch (error) {
       if (!combined.aborted) throw error
     } finally {
       controller.abort()
       clearInterval(timer)
       await played
+      active = ''
       if (failure) report('Audio output failed')
+      else report(status)
     }
   }
 
-  async function handle({ bot, kind, key, at, text }: Notice) {
+  async function handle({ bot, kind, key, at, text, mail }: Notice) {
+    if (mail && !options.mail) return
     if (!audible() || !Number.isFinite(at) || Date.now() - at > lifetime) return
     if (!(await mac.present(options.idle))) {
       report('Silent · locked, idle or unavailable')
       return
     }
-    if (!options.bots.some((b) => b.id === bot.id) || !audible()) return
+    if (!options.bots.some((b) => b.id === bot.id) || !audible() || (mail && !options.mail)) return
     queue.add({
       key: bot.id + ':' + key,
       at,
@@ -146,7 +170,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
           return
         }
         signal.throwIfAborted()
-        await speak(announcement(bot.name, kind, options.readReplies ? text : ''), signal, at)
+        await speak(announcement(bot.name, kind, options.readReplies ? text : ''), signal, at, bot)
       }
     })
   }
@@ -156,12 +180,18 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
       queue.skip()
       report('Stopped')
     }
-    if (action.type === 'preview' && audible()) {
-      const language = action.language === 'es' ? 'es' : 'en'
-      const text = language === 'es' ? 'La voz está lista.' : 'Voice is ready.'
+    if ((action.type === 'preview' || action.type === 'test') && audible()) {
+      const bot = action.type === 'test' ? directory.find((b) => b.id === action.id) : undefined
+      if (action.type === 'test' && !bot) throw Error('Refresh bots')
+      const language = action.type === 'preview' && action.language === 'es' ? 'es' : 'en'
+      const text = bot
+        ? speaker(bot.name) + ' sounds like this.'
+        : language === 'es'
+          ? 'La voz está lista.'
+          : 'Voice is ready.'
       const at = Date.now()
       queue.add({
-        key: 'preview',
+        key: bot ? bot.id + ':test' : 'preview',
         at,
         async run(signal) {
           if (!(await mac.present(options.idle))) {
@@ -169,7 +199,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
             return
           }
           signal.throwIfAborted()
-          await speak([{ text, language }], signal, at)
+          await speak([{ text, language }], signal, at, bot)
         }
       })
     }
@@ -181,16 +211,24 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
           if (!selected) throw new Error('Refresh bots')
           current.push(selected)
         }
+        last.delete(action.id)
         queue.cancel(action.id + ':')
         options = { ...options, bots: current }
       } else {
         const before = options
         options = validate({ ...options, ...action.values, bots: options.bots })
-        if (!audible() || (before.readReplies && !options.readReplies)) queue.cancel()
+        if (
+          !audible() ||
+          (before.readReplies && !options.readReplies) ||
+          (before.mail && !options.mail)
+        ) {
+          last.clear()
+          queue.cancel()
+        }
       }
       observe()
       await orca.storage.set('options', options)
-      report(audible() ? 'Ready' : 'Muted')
+      report(audible() ? (active ? status : 'Ready') : 'Muted')
     }
     return state()
   }
@@ -203,6 +241,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
     )
     return result
   }
+  orca.panels.handle('voice.present', () => mac.present(options.idle))
   orca.panels.handle('voice.state', state)
   orca.panels.handle('voice.bots', async () => {
     directory = await bots.list()

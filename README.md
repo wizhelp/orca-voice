@@ -40,15 +40,15 @@ orca plugin install wizhelp/orca-voice
 Or open **Settings → Plugins** in Orca and install `wizhelp/orca-voice` from there. Orca shows
 what the plugin may do and asks you to approve it (see [Access](#access-it-asks-for)).
 
-To install a specific release: `orca plugin install wizhelp/orca-voice@v0.1.0`.
+To install a specific release: `orca plugin install wizhelp/orca-voice@v0.2.0`.
 
 ## First run
 
 1. Open **Voice** from the speaker icon in Orca's right sidebar.
-2. Turn the volume down a little and press **English**. The first press downloads the speech
+2. Turn the volume down a little and press **Preview** beside English. The first press downloads the speech
    engine (about 57 MB) and the English voice (about 113 MB). Progress shows under **Mute all**.
    When it is done you hear "Voice is ready."
-3. Press **Español** to download and try the Spanish voice (about 61 MB).
+3. Press **Preview** beside Spanish to download and try the Spanish voice (about 61 MB).
 
 Downloads come from the npm registry (the engine) and from Hugging Face (the voices), at pinned
 versions. Each file is checked against a SHA-256 or SHA-512 hash in the source before it is used.
@@ -56,8 +56,8 @@ They are kept in `~/Library/Caches/orca-voice/v1` and only downloaded once.
 
 ## Switch a bot on
 
-1. In the Voice panel press **List bots**. Voice asks Orca for your bots, including bots on paired
-   Orca servers (marked **Paired**).
+1. Open **Voice**. Bots load automatically, including those on paired Orca servers. Press
+   **Test** on a card to hear a sample without enabling the bot.
 2. Switch on the bot you want to hear. It covers that bot's Home and every open chat it has.
 3. Ask that bot something. When its reply is complete, Voice reads it.
 
@@ -67,7 +67,10 @@ you create a bot or pair a server.
 
 ## Controls and settings
 
-Everything is in the Voice panel and is remembered across restarts.
+Settings persist across restarts. The panel shows the last spoken line for each enabled bot
+in memory only. Muting or switching the bot off clears it.
+
+[Light panel](docs/light.png) · [Dark panel](docs/dark.png)
 
 | Control | What it does |
 | --- | --- |
@@ -75,6 +78,7 @@ Everything is in the Voice panel and is remembered across restarts.
 | **Skip** | Stops the reply being read now. Also **Voice: Skip the current announcement**. |
 | Bot switches | Which bots you hear. All off by default. |
 | **Read full replies** | On: read the whole reply. Off: alerts only ("Builder replied."). |
+| **Agent mail replies** | Off by default. Include final chat replies to other agents. Orca labels their prompts as user messages too. |
 | **English** / **Spanish** | The voice for each language. See [Voices](#voices). |
 | **Volume** | 0 to 100 %. 0 works like mute. Default 35 %. |
 | **Speed** | 60 to 160 %. Default 105 %. |
@@ -90,8 +94,11 @@ that ships with Orca, read-only, about every five seconds for each bot you switc
 - `orca agent read` for a changed chat, to get the finished reply, and `orca agent show` to see
   whether a bot that is still working is waiting for you.
 
-Each answer must carry the id and name of the bot you switched on, or Voice says nothing. Replies
-to agent mail, orchestration and automation messages are skipped. Voice never reads terminals or
+Each answer must carry the id and name of the bot you switched on, or Voice says nothing. Voice checks
+activity as well as the chat previews, then uses the completed assistant turn. Previews can
+lag behind or be empty. Recognizable agent mail is excluded by default. Automation prompts,
+tool output and `NO_REPLY` are skipped. A reply delivered only to a mailbox is unavailable
+in the chat transcript. Voice does not read mailboxes. Voice never reads terminals or
 screens and never writes to chats.
 
 Speech is made one sentence ahead of playback, so a long reply starts quickly. A queue holds up to
@@ -103,7 +110,7 @@ for later.
 ## Privacy
 
 - **Everything stays on your Mac.** Text is turned into speech by a local Node process and played
-  with macOS `afplay`. No chat text is sent to any service, logged or stored.
+  with macOS `afplay`. No chat text is sent to any service, logged or saved in settings.
 - **Network use** is limited to the one-time downloads above and the Orca CLI calls. For a bot on
   a paired Orca server, those calls go over the connection Orca already has to that server.
 - **What is stored:** your settings and the id, name and paired flag of each bot you switched on,
@@ -136,7 +143,6 @@ first time you use it.
 | English (US) | Kristin | medium | 61 MB | Public domain (LibriVox) |
 | English (US) | LJ Speech | medium | 61 MB | Public domain |
 | Spanish (Spain), **default** | DaveFX | medium | 61 MB | CC0 |
-| Spanish (Mexico) | Claude | high | 61 MB | Apache-2.0 |
 | Spanish (Mexico) | ALD | medium | 61 MB | Unlicense |
 
 Voices whose model cards carry research-only or non-commercial terms (such as Lessac and Ryan)
@@ -146,8 +152,9 @@ are not offered. Licences and links for each voice are in
 ## Known limitations
 
 - **Polling.** Voice checks every five seconds, so speech starts a few seconds after a reply ends.
-  A chat that changes twice between checks, or closes quickly, can be missed. Two replies with the
-  same opening text in a row may be read once.
+  A chat that changes twice between checks, or closes quickly, can be missed. Identical consecutive prompt and reply pairs
+  can be read once. The CLI has no reliable sender flag for distinguishing agent mail from a
+  person. The filter uses prompt prefixes and can misclassify unusual formats.
 - **macOS only** for now. The Mac-specific parts (presence and playback) are in `src/mac.ts`.
 - **Node.js must be at one of two fixed paths** (see [Requirements](#requirements)).
 - **Language detection** is per sentence and tuned for English and Spanish. Very short or mixed

@@ -1,7 +1,5 @@
 import { findSentenceEnd } from './sentence.mjs'
 
-// Stopword and accent classifier adapted from an earlier MIT-licensed project.
-// See THIRD_PARTY_NOTICES.md.
 const spanish = new Set(
   (
     'el la los las un una unos unas de del al y o pero que en por para con sin sobre entre hasta desde hacia ' +
@@ -86,7 +84,7 @@ export function cleanup(raw: string): string[] {
       .replace(/\s+/g, ' ')
       .replace(/\s+([.,!?])/g, '$1')
       .replace(/^[, ]+|[, ]+$/g, '')
-    if (/\p{L}/u.test(line)) clean.push(line)
+    if (/\p{L}/u.test(line) && !/^(?:(?:and|or|y|o)\b[ .,]*)+$/i.test(line)) clean.push(line)
   }
   return clean
 }

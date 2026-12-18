@@ -3,38 +3,6 @@
 Voice is released under the [MIT License](LICENSE). This file lists the code it adapts and the
 software and voice models it downloads when it runs.
 
-## Code adapted in this repository
-
-Parts of the speech pipeline were adapted from an earlier, unpublished project by the same author,
-released under the MIT License: the Spanish letter-to-sound rules (`src/piper/g2p-es.mjs`), the
-phonemizer (`src/piper/phonemize.mjs`), the Piper runtime and voice file checks
-(`src/piper/runtime.mjs`, `src/piper/files.mjs`), sentence boundaries (`src/sentence.mjs`) and the
-English and Spanish word lists in `src/text.ts`. Its notice:
-
-```text
-MIT License
-
-Copyright (c) 2026 Navi contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
 ## Downloaded at run time
 
 None of the following is included in this repository. Voice downloads each at a pinned version
@@ -72,7 +40,6 @@ Each model card names the dataset and its licence:
 | `en_US-kristin-medium` | [card](https://huggingface.co/rhasspy/piper-voices/blob/890beba2eedb4aa016bdea94cd4f8b0b47dfd359/en/en_US/kristin/medium/MODEL_CARD) | [LibriVox](https://librivox.org) recordings | Public domain | Trained from scratch |
 | `en_US-ljspeech-medium` | [card](https://huggingface.co/rhasspy/piper-voices/blob/890beba2eedb4aa016bdea94cd4f8b0b47dfd359/en/en_US/ljspeech/medium/MODEL_CARD) | [LJ Speech](https://keithito.com/LJ-Speech-Dataset/) | Public domain | Trained from scratch |
 | `es_ES-davefx-medium` (default Spanish) | [card](https://huggingface.co/rhasspy/piper-voices/blob/890beba2eedb4aa016bdea94cd4f8b0b47dfd359/es/es_ES/davefx/medium/MODEL_CARD) | [OHF-Voice voice-datasets](https://github.com/OHF-Voice/voice-datasets) | CC0 | Fine-tuned from the CC0 `rdh` base model |
-| `es_MX-claude-high` | [card](https://huggingface.co/rhasspy/piper-voices/blob/890beba2eedb4aa016bdea94cd4f8b0b47dfd359/es/es_MX/claude/high/MODEL_CARD) | [HirCoir Piper-TTS-Spanish](https://huggingface.co/spaces/HirCoir/Piper-TTS-Spanish) | Apache-2.0 | Not stated on the card |
 | `es_MX-ald-medium` | [card](https://huggingface.co/rhasspy/piper-voices/blob/890beba2eedb4aa016bdea94cd4f8b0b47dfd359/es/es_MX/ald/medium/MODEL_CARD) | [Ald Mexican Spanish speech](https://huggingface.co/datasets/rmcpantoja/Ald_Mexican_Spanish_speech_dataset) | Unlicense | Fine-tuned from the CC0 `rdh` base model |
 
 Voices whose cards carry research-only or non-commercial terms, or that were fine-tuned from such
