@@ -1,3 +1,4 @@
+import { styles, type Choice, type Account, type Engine } from './protocol'
 import type { State, Bot, Action, Options } from './protocol'
 import { cards, header } from './display'
 
@@ -109,13 +110,13 @@ function draw(next: State) {
     test.setAttribute('aria-label', 'Test ' + b.name)
     test.onclick = () => send({ type: 'test', id: b.id })
   }
-  for (const key of ['speed', 'volume', 'idle', 'en', 'es'] as const) {
+  for (const key of ['speed', 'volume', 'idle'] as const) {
     const input = el<HTMLInputElement>(key)
     if (input === document.activeElement && input.type === 'range') continue
     input.value = String(o[key])
     if (input.type === 'range') input.nextElementSibling!.textContent = input.value + '%'
   }
-  for (const lang of ['en', 'es']) button('preview-' + lang).disabled = muted
+  drawEngine(muted)
   toggle(button('read'), o.readReplies)
   toggle(button('mail'), o.mail)
 }
@@ -125,9 +126,162 @@ button('mute').onclick = () =>
 button('skip').onclick = () => send({ type: 'skip' })
 button('read').onclick = () => change({ readReplies: !state.options.readReplies })
 button('mail').onclick = () => change({ mail: !state.options.mail })
-for (const language of ['en', 'es'] as const) {
-  const select = el<HTMLSelectElement>(language)
-  select.onchange = () => change({ [language]: select.value })
+const select = (id: string) => el<HTMLSelectElement>(id)
+const engine = select('engine')
+const keyInput = el<HTMLInputElement>('key')
+const languages = ['en', 'es'] as const
+const piperOptions = (id: string) =>
+  Array.from(select(id).options, (o) => ({ id: o.value, name: o.text }))
+const piper = { en: piperOptions('en'), es: piperOptions('es') }
+const notes = {
+  kokoro: 'Local CPU · Downloads on first play. We recommend Heart for English and Piper for Spanish.',
+  mac: 'Local · Download Enhanced or Premium voices in System Settings. Siri voices are unavailable.',
+  piper: 'Local · Lightweight neural voices. Each voice downloads on first play.',
+  eleven:
+    'Flash v2.5 · Multilingual streaming. Falls back to macOS voices on error. Speed range 70–120%.'
+}
+const voiceKeys = {
+  kokoro: { en: 'kokoroEn', es: 'kokoroEs' },
+  mac: { en: 'macEn', es: 'macEs' },
+  piper: { en: 'en', es: 'es' },
+  eleven: { en: 'elevenEn', es: 'elevenEs' }
+} as const
+let system: Record<'en' | 'es', Choice[]> = { en: [], es: [] }
+let cloud: Account | undefined
+let setup = false
+let loading = false
+const selectedEngine = () => (setup ? 'eleven' : state.options.engine)
+function drawEngine(muted: boolean) {
+  const o = state.options
+  const mode = selectedEngine()
+  const eleven = mode === 'eleven'
+  const connected = !!cloud?.connected
+  const ready = connected && !!cloud?.voices.length && !cloud?.error && !loading
+  engine.value = mode
+  el('engine-note').textContent = notes[mode]
+  el('warning').textContent = state.warning || ''
+  el('cloud').hidden = !eleven
+  el('connect-row').hidden = connected
+  button('connect').disabled = loading
+  button('forget').hidden = !connected
+  button('forget').disabled = loading
+  button('reload').hidden = !connected
+  button('reload').disabled = loading
+  button('use').hidden = !ready || o.engine === 'eleven'
+  el('connection').textContent = loading
+    ? 'Looking up voices…'
+    : cloud?.error ||
+      (connected
+        ? o.engine === 'eleven'
+          ? 'Enabled · Key stored in Orca.'
+          : 'Key saved. Speech stays local until you enable ElevenLabs.'
+        : 'Stored in Orca’s encrypted secrets. Grant voice read and text-to-speech access.')
+  el('voices').hidden = eleven && !ready
+  for (const lang of languages) {
+    const input = select(lang)
+    const choices =
+      mode === 'piper'
+        ? piper[lang]
+        : mode === 'mac'
+          ? [{ id: '', name: 'Automatic' }, ...system[lang]]
+          : eleven
+            ? (cloud?.voices ?? [])
+            : styles[lang].map((id) => {
+                if (id === 'piper')
+                  return {
+                    id,
+                    name:
+                      'Piper · ' +
+                      (piper.es.find((x) => x.id === o.es)?.name.split(' · ')[1] || 'Spanish')
+                  }
+                const name = id.slice(3)
+                return {
+                  id,
+                  name:
+                    ({ a: 'US · ', b: 'UK · ', e: 'Kokoro · ' }[id[0]] || '') +
+                    name[0].toUpperCase() +
+                    name.slice(1)
+                }
+              })
+    const signature = JSON.stringify(choices)
+    if (input.dataset.signature !== signature) {
+      input.replaceChildren(...choices.map((x) => new Option(x.name, x.id)))
+      input.dataset.signature = signature
+    }
+    const id = o[voiceKeys[mode][lang]]
+    input.value = choices.some((v) => v.id === id) ? id : choices[0]?.id || ''
+    button('preview-' + lang).disabled = muted || mode !== o.engine || (eleven && !ready)
+  }
+}
+async function loadAccount() {
+  loading = true
+  draw(state)
+  try {
+    cloud = await orca.plugin.request('voice.account')
+  } catch {
+    cloud = {
+      connected: true,
+      voices: [],
+      error: 'Could not load voices. Check Orca secret storage and retry.'
+    }
+  } finally {
+    loading = false
+    draw(state)
+  }
+}
+engine.onchange = async () => {
+  const mode = engine.value as Engine
+  keyInput.value = ''
+  setup = mode === 'eleven'
+  if (setup) return loadAccount()
+  await change({ engine: mode })
+  draw(state)
+}
+button('connect').onclick = async () => {
+  const value = keyInput.value.trim()
+  keyInput.value = ''
+  if (!value) return error('Enter an ElevenLabs API key.')
+  button('connect').disabled = true
+  try {
+    await orca.secrets.set('elevenlabs', value)
+    error('')
+    await loadAccount()
+  } catch {
+    error('Could not save the key in Orca’s encrypted secrets.')
+  } finally {
+    button('connect').disabled = false
+  }
+}
+button('reload').onclick = loadAccount
+button('use').onclick = async () => {
+  setup = false
+  await change({ engine: 'eleven', elevenEn: select('en').value, elevenEs: select('es').value })
+  draw(state)
+}
+button('forget').onclick = async () => {
+  try {
+    setup = true
+    draw(
+      await orca.plugin.request('voice.action', {
+        type: 'update',
+        values: {
+          engine: state.options.engine === 'eleven' ? 'kokoro' : state.options.engine,
+          elevenEn: '',
+          elevenEs: ''
+        }
+      })
+    )
+    await orca.secrets.delete('elevenlabs')
+    cloud = undefined
+    error('')
+    draw(state)
+  } catch {
+    error('Could not remove the key. Please retry.')
+  }
+}
+for (const language of languages) {
+  const input = select(language)
+  input.onchange = () => change({ [voiceKeys[selectedEngine()][language]]: input.value })
   button('preview-' + language).onclick = () => send({ type: 'preview', language })
 }
 for (const key of ['speed', 'volume', 'idle']) {
@@ -148,6 +302,14 @@ void orca.plugin
   .request('voice.state')
   .then((value) => {
     draw(value)
+    if (value.options.engine === 'eleven') void loadAccount()
+    void orca.plugin
+      .request('voice.system')
+      .then((voices) => {
+        system = voices
+        draw(state)
+      })
+      .catch(() => error('Could not list system voices.'))
     void presence()
     setInterval(presence, 5000)
   })

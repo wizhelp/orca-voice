@@ -26,8 +26,8 @@ test('reads the entire answer including headings, ordered lists, tables and the 
       'First.',
       'Second.',
       'Third.',
-      'Point one',
-      'Point two',
+      'Point one.',
+      'Point two.',
       'Item, Result',
       'Panel, Passed',
       'Everything is ready.'

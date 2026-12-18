@@ -1,3 +1,4 @@
+import { normalizeSpeech } from './pacing'
 import { findSentenceEnd } from './sentence.mjs'
 
 const spanish = new Set(
@@ -28,13 +29,14 @@ const sensitive =
 const command =
   /^(?:[$%>]\s|(?:sudo|git|gh|npm|npx|pnpm|yarn|bun|node|python\d*|curl|wget|bash|zsh|sh|cd|ls|rm|cp|mv|mkdir|chmod|cat|echo|docker|brew|cargo|make|pip|orca(?= (?:plugin|agent|bot|terminal|orchestration)\b)|export|import|const|let|var|function|class|select .* from)\s)/i
 
-export function cleanup(raw: string): string[] {
+export function cleanup(raw: string, pauses: number[] = []): string[] {
   const clean: string[] = []
   let redactNext = false
   let privateKey = false
   let fence = ''
   for (let line of raw.normalize('NFKC').split(/\r?\n/)) {
     line = line.trim()
+    const pause = /^#{1,6}\s/.test(line) ? 620 : /^(?:[-*+•]|\d+[.)])\s/.test(line) ? 350 : 480
     const block = /^(\x60{3,}|~{3,})/.exec(line)?.[1]
     if (block) {
       if (!fence) fence = block
@@ -57,6 +59,9 @@ export function cleanup(raw: string): string[] {
     }
     line = line.replace(/^>\s+/, '')
     line = line
+      .replace(/\be\.g\./gi, 'for example')
+      .replace(/\bi\.e\./gi, 'that is')
+      .replace(/\bp\.\s*ej\./gi, 'por ejemplo')
       .replace(/!?\[([^\]]*)\]\([^)\n]+\)/g, '$1')
       .replace(/\x60+[^\x60]*(?:\x60+|$)/g, ' ')
       .replace(
@@ -80,18 +85,26 @@ export function cleanup(raw: string): string[] {
     line = line
       .replace(/;/g, ',')
       .replace(/\s*\|\s*/g, ', ')
-      .replace(/[^\p{L}\p{N}.,:?!¡¿'’% -]+/gu, ' ')
+      .replace(/[^\p{L}\p{N}.,:?!¡¿'’% &+\-]+/gu, ' ')
       .replace(/\s+/g, ' ')
       .replace(/\s+([.,!?])/g, '$1')
       .replace(/^[, ]+|[, ]+$/g, '')
-    if (/\p{L}/u.test(line) && !/^(?:(?:and|or|y|o)\b[ .,]*)+$/i.test(line)) clean.push(line)
+    if (/(?:\p{L}|\d%)/u.test(line) && !/^(?:(?:and|or|y|o)\b[ .,]*)+$/i.test(line)) {
+      if (pause === 350 && !/[.!?]$/.test(line)) line += '.'
+      clean.push(line)
+      pauses.push(pause)
+    }
   }
   return clean
 }
 
-export type Sentence = { text: string; language: Language }
-export function* sentences(rows: string[], fallback: Language = 'en'): Generator<Sentence> {
-  for (const row of rows) {
+export type Sentence = { text: string; language: Language; pause?: number }
+export function* sentences(
+  rows: string[],
+  fallback: Language = 'en',
+  pauses: number[] = []
+): Generator<Sentence> {
+  for (const [index, row] of rows.entries()) {
     let rest = row
     while (rest) {
       let end = findSentenceEnd(rest, 0, true)
@@ -100,7 +113,12 @@ export function* sentences(rows: string[], fallback: Language = 'en'): Generator
       const text = rest.slice(0, end).trim()
       rest = rest.slice(end).trim()
       fallback = language(text, fallback)
-      if (text) yield { text, language: fallback }
+      if (text)
+        yield {
+          text: normalizeSpeech(text, fallback),
+          language: fallback,
+          pause: rest ? (/[.!?]$/.test(text) ? 170 : 40) : (pauses[index] ?? 400)
+        }
     }
   }
 }
@@ -113,7 +131,8 @@ export function speaker(name: string) {
 }
 
 export function announcement(name: string, state: string, body: string) {
-  const rows = cleanup(body)
+  const pauses: number[] = []
+  const rows = cleanup(body, pauses)
   if (state === 'item' || state === 'waiting' || state === 'blocked') {
     const question = rows.filter((s) => s.length <= 125 && /^[^.!?]+\?$/.test(s)).pop()
     if (question) {
@@ -134,5 +153,5 @@ export function announcement(name: string, state: string, body: string) {
           : state === 'item'
             ? who + ' has an item that needs you.'
             : who + ' replied.'
-  return sentences([intro, ...rows], lang)
+  return sentences([intro, ...rows], lang, [300, ...pauses])
 }

@@ -13,12 +13,16 @@ you did and what happened. We aim to reply within a week.
 
 ## What Voice does with your data
 
-- Voice runs as an Orca trusted worker with your user account's access. Its only plugin capability
-  is `storage:own`, for settings and the bots you switched on.
+- Voice runs as an Orca trusted worker with your user account's access. It uses `storage:own` for
+  options and selected bots and `secrets:own` for an optional ElevenLabs key. The key goes
+  directly to Orca’s encrypted secret storage, never into options or logs.
 - It reads bot chats and items through the Orca CLI, read-only, and only for bots you switch on.
-  It never writes to chats, never reads terminals or screens and never sends chat text anywhere.
-- Reply text reaches the speech process over Node's private IPC channel, never as a command-line
-  argument. All programs (`orca`, `ioreg`, `afplay`, `tar`, `node`) are started without a shell.
+  It never writes to chats, never reads terminals or screens and synthesizes locally by default.
+- Enabling ElevenLabs sends spoken text to `https://api.elevenlabs.io`. Voice uses a fixed
+  origin, refuses redirects and displays only sanitized errors. Removing the key switches
+  active cloud speech back to local playback.
+- Local text reaches the speech process over Node's private IPC channel or standard input, never as a command-line
+  argument. All programs (`orca`, `ioreg`, `afplay`, `say`, `tar`, `node`) are started without a shell.
 - Downloads (the speech engine from the npm registry and voices from Hugging Face) use fixed HTTPS
   URLs at pinned versions and are checked against hashes in the source before they are unpacked or
   loaded.

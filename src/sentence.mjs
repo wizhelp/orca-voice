@@ -32,7 +32,9 @@ export function findSentenceEnd(text, from = 0, final = false) {
       if (/^\s*\d{1,3}$/.test(text.slice(0, i))) { i = j - 1; continue; } // "1. Ve al norte" (list item)
       const before = /([\p{L}\p{N}º]+)$/u.exec(text.slice(Math.max(0, i - 12), i));
       const word = before ? before[1] : "";
-      if (word && ABBREVIATIONS.has(word.toLowerCase())) {
+      // A unit after a number ends a sentence before a capital (unlike "Ms.").
+      const unit = /\d\s*(?:ms|min)$/i.test(text.slice(Math.max(0, i - 10), i));
+      if (!unit && word && ABBREVIATIONS.has(word.toLowerCase())) {
         if (isLower(next) || /\d/.test(next) || word.length <= 2) { i = j - 1; continue; }
       }
     }

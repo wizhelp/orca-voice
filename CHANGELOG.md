@@ -8,6 +8,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+### Added
+
+- Choose local Kokoro-82M on CPU, installed macOS voices, Piper or opt-in ElevenLabs Flash v2.5.
+- Browse account voices, store the API key in Orca’s encrypted secrets and fall back to macOS
+  speech if ElevenLabs streaming fails.
+
+### Changed
+
+- New setups use Kokoro Heart for English, Piper DaveFX for Spanish and 95% speed.
+  Existing Piper users retain their selected voices and rate.
+- All engines pause between sentences, list items, paragraphs and headings, and read common
+  numbers, units, abbreviations and symbols in English and Spanish.
+
 ## [0.2.0] - 2026-12-18
 
 ### Changed
@@ -48,6 +63,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases 
 - Sidebar panel with mute, skip, bot switches, full replies or alerts only, voice choice, volume,
   speed and idle limit; palette commands to skip and mute; a status bar item to mute.
 
-[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/wizhelp/orca-voice/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/wizhelp/orca-voice/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wizhelp/orca-voice/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/wizhelp/orca-voice/releases/tag/v0.1.0
