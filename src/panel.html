@@ -95,6 +95,9 @@
         font-size: 12px;
         white-space: nowrap;
       }
+      [hidden] {
+        display: none !important;
+      }
       button:disabled {
         opacity: 0.5;
         cursor: default;
@@ -265,6 +268,37 @@
       #voice {
         --tone: var(--purple);
       }
+      #engine,
+      #key {
+        flex: 1;
+        min-width: 0;
+      }
+      #key {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: var(--orca-background);
+        color: inherit;
+        padding: 7px;
+        border-radius: 6px;
+      }
+      #engine-note,
+      #cloud {
+        margin: 8px 0 12px;
+      }
+      #cloud {
+        border-left: 3px solid var(--gold);
+        padding-left: 10px;
+      }
+      #cloud .row {
+        margin-top: 8px;
+      }
+      #cloud-note,
+      #warning {
+        color: var(--gold);
+      }
+      #use {
+        color: var(--purple);
+      }
       .voices {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
@@ -393,7 +427,40 @@
       <section id="voice">
         <h2 class="title"><i data-icon="mic"></i>Voice</h2>
         <div class="card">
-          <div class="voices">
+          <div class="row">
+            <label for="engine">Engine</label>
+            <select id="engine">
+              <option value="kokoro">Kokoro-82M · Recommended</option>
+              <option value="mac">macOS · System voices</option>
+              <option value="piper">Piper · Local</option>
+              <option value="eleven">ElevenLabs · Cloud</option>
+            </select>
+          </div>
+          <p id="engine-note"></p>
+          <div id="cloud" hidden>
+            <p id="cloud-note">
+              <strong>Text is sent to ElevenLabs</strong> when enabled, including previews and bot
+              names. Usage may cost credits.
+            </p>
+            <div class="row" id="connect-row">
+              <input
+                id="key"
+                type="password"
+                aria-label="ElevenLabs API key"
+                placeholder="ElevenLabs API key"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button id="connect">Save key</button>
+            </div>
+            <p class="hint" id="connection" role="status"></p>
+            <div class="row wrap">
+              <button id="reload">Refresh voices</button>
+              <button id="forget">Remove key</button>
+              <button id="use">Enable ElevenLabs</button>
+            </div>
+          </div>
+          <div class="voices" id="voices">
             <div class="voice">
               <label for="en">English</label>
               <div class="row">
@@ -427,7 +494,7 @@
             <label for="volume">Volume</label
             ><input id="volume" type="range" min="0" max="100" step="5" /><output for="volume"></output>
           </div>
-          <p class="hint">Piper runs locally. First play downloads the voice.</p>
+          <p id="warning" role="status"></p>
         </div>
       </section>
       <div class="pair">

@@ -1,9 +1,12 @@
 import { voices } from './piper/assets.mjs'
 import { Bots, type Notice, type Read } from './bots'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { defaults, type Bot, type Options, type Action } from './protocol'
+import { styles, defaults, type Bot, type Options, type Action } from './protocol'
 import { platform, type Platform } from './mac'
-import { render } from './piper/index.mjs'
+import { speech } from './engines'
+import { account, validVoice } from './cloud'
+import { installed } from './system'
+import { setTimeout as delay } from 'node:timers/promises'
 import { speaker, announcement, type Sentence } from './text'
 import { lifetime, Queue } from './queue'
 
@@ -19,6 +22,16 @@ function validate(input: Partial<Options>): Options {
   const num = (n: unknown, min: number, max: number, fallback: number) =>
     typeof n === 'number' && n >= min && n <= max ? n : fallback
   return {
+    engine:
+      input.engine === 'mac' || input.engine === 'piper' || input.engine === 'eleven'
+        ? input.engine
+        : defaults.engine,
+    kokoroEn: styles.en.find((x) => x === input.kokoroEn) ?? defaults.kokoroEn,
+    kokoroEs: styles.es.find((x) => x === input.kokoroEs) ?? defaults.kokoroEs,
+    macEn: typeof input.macEn === 'string' ? input.macEn : '',
+    macEs: typeof input.macEs === 'string' ? input.macEs : '',
+    elevenEn: validVoice(input.elevenEn) ? input.elevenEn : '',
+    elevenEs: validVoice(input.elevenEs) ? input.elevenEs : '',
     mail: input.mail === true,
     muted: input.muted === true,
     readReplies: input.readReplies !== false,
@@ -43,12 +56,15 @@ function validate(input: Partial<Options>): Options {
 
 export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
   const saved = ((await orca.storage.get('options')) ?? {}) as Partial<Options>
-  let options = validate(saved)
+  // Preserve a previous Piper setup, including the user's selected rate.
+  let options = validate(saved.engine === undefined && saved.en ? { ...saved, engine: 'piper' } : saved)
   if (saved.es && saved.es !== options.es) await orca.storage.set('options', options)
   let status = 'Ready'
   const last = new Map<string, string>()
   let active = ''
-  const state = () => ({ options, status, active, last: Object.fromEntries(last) })
+  let warning = ''
+  const getKey = () => orca.secrets.get('elevenlabs')
+  const state = () => ({ warning, options, status, active, last: Object.fromEntries(last) })
   function report(message: string) {
     status = message
     orca.panels.post('voice.changed', state())
@@ -81,6 +97,7 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
   }
   const audible = () => !options.muted && options.volume > 0
   async function speak(parts: Iterable<Sentence>, signal: AbortSignal, at: number, bot?: Bot) {
+    warning = ''
     let completed = 0
     active = bot?.name || 'Preview'
     report('Preparing speech')
@@ -109,7 +126,17 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
     let failure = false
     let started = false
     try {
-      for await (const { audio, text } of render(parts, options, report, combined)) {
+      for await (const { audio, text, pause } of speech(
+        parts,
+        options,
+        report,
+        (s) => {
+          warning = s
+          report(status)
+        },
+        combined,
+        getKey
+      )) {
         await played
         await check()
         if (!started && Date.now() - at > lifetime) {
@@ -121,13 +148,14 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
         if (status !== 'Speaking') report('Speaking')
         played = mac
           .play(audio, options.volume, combined)
-          .then(() => {
+          .then(async () => {
             if (combined.aborted) return
             completed++
-            if (bot && options.bots.some((b) => b.id === bot.id)) {
+            if (text && bot && options.bots.some((b) => b.id === bot.id)) {
               last.set(bot.id, text.slice(0, 120))
               report('Speaking')
             }
+            if (pause) await delay(pause, undefined, { signal: combined })
           })
           .catch(() => {
             if (!combined.aborted) {
@@ -216,8 +244,17 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
         options = { ...options, bots: current }
       } else {
         const before = options
-        options = validate({ ...options, ...action.values, bots: options.bots })
+        const updated = validate({ ...options, ...action.values, bots: options.bots })
         if (
+          updated.engine === 'eleven' &&
+          options.engine !== 'eleven' &&
+          (!updated.elevenEn || !updated.elevenEs || !(await getKey()))
+        )
+          throw Error('Connect ElevenLabs first')
+        if (updated.engine !== options.engine) warning = ''
+        options = updated
+        if (
+          before.engine !== options.engine ||
           !audible() ||
           (before.readReplies && !options.readReplies) ||
           (before.mail && !options.mail)
@@ -241,6 +278,8 @@ export async function start(orca: OrcaWorkerApi, mac: Platform, read?: Read) {
     )
     return result
   }
+  orca.panels.handle('voice.system', installed)
+  orca.panels.handle('voice.account', async () => account(await getKey()))
   orca.panels.handle('voice.present', () => mac.present(options.idle))
   orca.panels.handle('voice.state', state)
   orca.panels.handle('voice.bots', async () => {

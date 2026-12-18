@@ -20,7 +20,7 @@ export function vitsConfig(files, cfg = {}, { numThreads = 2 } = {}) {
       debug: 0,
     },
     maxNumSentences: 1,
-    silenceScale: 0.2,
+    silenceScale: 0.65,
   };
 }
 

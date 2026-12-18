@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "voice",
   "name": "Voice",
-  "version": "0.2.0",
-  "description": "Hear the Orca bots you choose read their replies aloud, and get a short spoken alert when one needs you. Local Piper voices in English and Spanish, on macOS; nothing leaves your Mac.",
+  "version": "0.3.0",
+  "description": "Hear the Orca bots you choose read their replies aloud, and get a short spoken alert when one needs you. Local Kokoro, Piper and system voices on macOS, with optional ElevenLabs streaming.",
   "author": {
     "name": "wizhelp",
     "url": "https://github.com/wizhelp"
@@ -40,5 +40,5 @@
       { "id": "voice.mute", "title": "Voice: Mute or unmute" }
     ]
   },
-  "capabilities": [{ "kind": "storage:own" }]
+  "capabilities": [{ "kind": "storage:own" }, { "kind": "secrets:own" }]
 }

@@ -17,6 +17,14 @@ import {
 
 export const root = join(homedir(), 'Library', 'Caches', 'orca-voice', 'v1')
 const packages = {
+  'onnxruntime-node': [
+    '1.21.1',
+    'YThL/YYeGAeytecOvRcTKUORTIE2f8/iSo/JZgHFawWrV4zOY7fWLEaNuscgjmY5C5/VE/Wr7tm+ucSsc/AysQ=='
+  ],
+  'onnxruntime-common': [
+    '1.21.1',
+    'E0q8+fMyJ+F8dvlwVsXcujrOc96lkPIDAZh3p6pjrZS4bzjowIcUMv48W5zOcFLtlWyycUlRPJWUUK2+3IL1eA=='
+  ],
   'sherpa-onnx-node': [
     '2.0.1',
     '1PSACfQgPXAD7ExwCv1QW09EXTjcNlpZKBqDY+jxSdIzlyOSq0M13SILBoUQUfeJqiTTXnqp6Ha9jjMUQ6efXg=='
@@ -75,7 +83,7 @@ async function download(url, path, [bytes, expected], report, signal) {
   try {
     for await (const chunk of response.body) {
       size += chunk.length
-      if (size > (bytes || 50_000_000)) throw new Error('Unexpected size')
+      if (size > (bytes || 125_000_000)) throw new Error('Unexpected size')
       hash.update(chunk)
       await file.writeFile(chunk)
       const percent = total ? Math.floor((size / total) * 100) : 0
@@ -142,11 +150,54 @@ export async function adapt(dir, id) {
   await writeFile(join(dir, 'tokens.txt'), tokens + '\n')
 }
 
+const kokoroRevision = '1939ad2a8e416c0acfeecc08a694d14ef25f2231'
+export const kokoroRoot = join(root, kokoroRevision)
+const styles = {
+  af_heart: 'd583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b',
+  am_michael: '1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1',
+  bf_emma: '669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73',
+  bm_george: 'c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc',
+  ef_dora: 'f66ec66bd295acb18372e37008533a9a3228483ccd294e7538d5d9294ac9a532',
+  em_alex: '27809e9eafdcbcfff90a3016c697568676531de2a2c39cee29c96c7bd6b83e95'
+}
+async function kokoro(id, report, signal) {
+  const url =
+    'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/' + kokoroRevision + '/'
+  await install(join(kokoroRoot, 'model'), async (dir) => {
+    await download(
+      url + 'tokenizer.json',
+      join(dir, 'tokenizer.json'),
+      [3497, '77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34'],
+      () => {},
+      signal
+    )
+    await download(
+      url + 'onnx/model_quantized.onnx',
+      join(dir, 'model.onnx'),
+      [92361116, 'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478'],
+      (p) => report('Kokoro · ' + p + '%'),
+      signal
+    )
+  })
+  await install(join(kokoroRoot, id), (dir) =>
+    download(
+      url + 'voices/' + id + '.bin',
+      join(dir, 'style.bin'),
+      [522240, styles[id]],
+      () => {},
+      signal
+    )
+  )
+}
+
 export async function prepare(id, report, signal) {
-  if (process.platform !== 'darwin' || !Object.hasOwn(voices, id)) throw new Error('Unsupported')
+  const isKokoro = Object.hasOwn(styles, id)
+  if (process.platform !== 'darwin' || (!isKokoro && !Object.hasOwn(voices, id)))
+    throw new Error('Unsupported')
   for (const name of [
-    'sherpa-onnx-node',
-    'sherpa-onnx-darwin-' + process.arch,
+    ...(isKokoro
+      ? ['onnxruntime-node', 'onnxruntime-common']
+      : ['sherpa-onnx-node', 'sherpa-onnx-darwin-' + process.arch]),
     '@echogarden/espeak-ng-emscripten'
   ]) {
     const [version, digest] = packages[name]
@@ -155,11 +206,16 @@ export async function prepare(id, report, signal) {
     await install(join(root, 'node_modules', name), async (dir, stage) => {
       const archive = join(stage, 'archive')
       await download(url, archive, [0, digest], (p) => report('Speech engine · ' + p + '%'), signal)
-      await promisify(execFile)('/usr/bin/tar', ['-xf', archive, '-C', dir, '--strip-components', '1'], {
-        signal
-      })
+      await promisify(execFile)(
+        '/usr/bin/tar',
+        ['-xf', archive, '-C', dir, '--strip-components', '1'],
+        {
+          signal
+        }
+      )
     })
   }
+  if (isKokoro) return kokoro(id, report, signal)
   await install(join(models, id), async (dir) => {
     const location = [id.slice(0, 2), ...id.split('-'), id + '.onnx'].join('/')
     const url = 'https://huggingface.co/rhasspy/piper-voices/resolve/' + revision + '/' + location

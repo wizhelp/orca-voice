@@ -1,9 +1,23 @@
+export type Engine = 'kokoro' | 'piper' | 'mac' | 'eleven'
+export type Choice = { id: string; name: string }
+export type Account = { connected: boolean; voices: Choice[]; error?: string }
+export const styles = {
+  en: ['af_heart', 'am_michael', 'bf_emma', 'bm_george'],
+  es: ['piper', 'ef_dora', 'em_alex']
+}
 export type Bot = { id: string; name: string; paired: boolean }
 export const defaults = {
   bots: [] as Bot[],
   muted: false,
   volume: 35,
-  speed: 105,
+  speed: 95,
+  engine: 'kokoro' as Engine,
+  kokoroEn: styles.en[0],
+  kokoroEs: styles.es[0],
+  macEn: '',
+  macEs: '',
+  elevenEn: '',
+  elevenEs: '',
   idle: 300,
   en: 'en_US-ljspeech-high',
   es: 'es_ES-davefx-medium',
@@ -11,7 +25,13 @@ export const defaults = {
   mail: false
 }
 export type Options = typeof defaults
-export type State = { options: Options; status: string; last: Record<string, string>; active?: string }
+export type State = {
+  options: Options
+  status: string
+  last: Record<string, string>
+  active?: string
+  warning?: string
+}
 export type Action =
   | { type: 'toggle'; id: string }
   | { type: 'update'; values: Partial<Omit<Options, 'bots'>> }
@@ -21,6 +41,8 @@ export type Action =
 declare module 'orca' {
   interface PluginRequests {
     'voice.state': { output: State }
+    'voice.account': { output: Account }
+    'voice.system': { output: { en: Choice[]; es: Choice[] } }
     'voice.present': { output: boolean }
     'voice.bots': { output: Bot[] }
     'voice.action': { input: Action; output: State }

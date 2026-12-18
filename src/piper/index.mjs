@@ -9,7 +9,7 @@ export async function* render(sentences, settings, report, signal) {
   const stop = () => worker?.kill()
   signal.addEventListener('abort', stop, { once: true })
   try {
-    for (const { text, language } of sentences) {
+    for (const { text, language, pause } of sentences) {
       signal.throwIfAborted()
       const id = settings[language]
       if (!loaded.has(id)) {
@@ -40,7 +40,7 @@ export async function* render(sentences, settings, report, signal) {
         }
         function failed(reason) {
           cleanup()
-          reject(new Error('Piper unavailable ' + String(reason?.code || reason)))
+          reject(new Error('Speech unavailable ' + String(reason?.code || reason)))
         }
         function receive(result) {
           if (!result) return failed()
@@ -57,7 +57,7 @@ export async function* render(sentences, settings, report, signal) {
           if (err) failed()
         })
       })
-      if (audio) yield { audio, text }
+      if (audio) yield { audio, text, pause }
     }
   } finally {
     signal.removeEventListener('abort', stop)
